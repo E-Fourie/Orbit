@@ -22,6 +22,10 @@ Extensions can't change browser settings, so Orbit opens that settings page on f
 
 Rebind any of these at `brave://extensions/shortcuts`.
 
+## Raycast
+
+Prefer Raycast? Run `raycast/install.sh` to control Orbit's tabs and spaces from it. See [raycast/README.md](raycast/README.md).
+
 ## Command palette
 
 Fuzzy-search every tab across all spaces, plus matching bookmarks and your most-visited history (like the address bar). You can also switch spaces, run commands, or type a URL or search.
@@ -95,6 +99,7 @@ Orbit asks for broad permissions because the palette runs on every page and mana
 | `management` | Extension commands in the palette |
 | `search` | Web search from the palette |
 | `favicon`, `offscreen` | Icons and clipboard access |
+| `nativeMessaging` | Optional [Raycast integration](raycast/README.md); does nothing until you install it |
 
 ## Development
 
@@ -107,6 +112,7 @@ Plain JavaScript, no build step. Edit a file, then run **Reload Orbit** from the
 | `content.js` | Content script that hosts the overlay |
 | `newtab.*`, `newtab-redirect.js` | New Tab override for `Cmd+T` |
 | `offscreen.*` | Offscreen document for clipboard |
+| `bridge.js` | Connection to the Raycast native host (`raycast/`) |
 
 Regenerate icons with `python3 tools/make-icons.py` (needs Pillow).
 

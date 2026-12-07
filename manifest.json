@@ -16,7 +16,8 @@
     "history",
     "bookmarks",
     "management",
-    "sessions"
+    "sessions",
+    "nativeMessaging"
   ],
   "host_permissions": [
     "<all_urls>"

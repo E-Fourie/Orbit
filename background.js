@@ -1119,3 +1119,6 @@ chrome.tabGroups.onRemoved.addListener((group) => {
     1500
   );
 });
+
+// Raycast bridge (see bridge.js)
+importScripts('bridge.js');

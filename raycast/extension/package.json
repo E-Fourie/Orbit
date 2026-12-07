@@ -1,0 +1,324 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "orbit",
+  "title": "Orbit",
+  "description": "Control Brave through your Orbit spaces: search tabs, switch spaces, run browser commands.",
+  "icon": "icon.png",
+  "author": "local",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-tabs",
+      "title": "Search Tabs",
+      "subtitle": "Orbit",
+      "description": "Search every tab across all your Orbit spaces.",
+      "mode": "view"
+    },
+    {
+      "name": "switch-space",
+      "title": "Switch Space",
+      "subtitle": "Orbit",
+      "description": "Pick a space to switch to.",
+      "mode": "view"
+    },
+    {
+      "name": "move-tab",
+      "title": "Move Tab to Space",
+      "subtitle": "Orbit",
+      "description": "Pick a space to move the current tab to.",
+      "mode": "view"
+    },
+    {
+      "name": "browser-commands",
+      "title": "Browser Commands",
+      "subtitle": "Orbit",
+      "description": "Every Orbit command in one searchable list.",
+      "mode": "view"
+    },
+    {
+      "name": "open-or-search",
+      "title": "Open or Search",
+      "subtitle": "Orbit",
+      "description": "Open a URL, search the web, or jump to a bookmark or history entry.",
+      "mode": "view"
+    },
+    {
+      "name": "search-bookmarks",
+      "title": "Search Bookmarks",
+      "subtitle": "Orbit",
+      "description": "Search your bookmarks and open one.",
+      "mode": "view"
+    },
+    {
+      "name": "search-history",
+      "title": "Search History",
+      "subtitle": "Orbit",
+      "description": "Search your browsing history and open a page.",
+      "mode": "view"
+    },
+    {
+      "name": "switch-to",
+      "title": "Switch to",
+      "subtitle": "Orbit",
+      "description": "Switch to a space by name or number, e.g. \"work\" or \"2\".",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "space",
+          "type": "text",
+          "placeholder": "Space",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "move-tab-to",
+      "title": "Move Tab to",
+      "subtitle": "Orbit",
+      "description": "Move the current tab to a space by name or number, and follow it.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "space",
+          "type": "text",
+          "placeholder": "Space",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "new-space",
+      "title": "New Space",
+      "subtitle": "Orbit",
+      "description": "Create a space and switch to it.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "name",
+          "type": "text",
+          "placeholder": "Name",
+          "required": true
+        },
+        {
+          "name": "emoji",
+          "type": "text",
+          "placeholder": "Emoji",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "rename-space",
+      "title": "Rename Space",
+      "subtitle": "Orbit",
+      "description": "Rename the current space (and optionally change its emoji).",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "name",
+          "type": "text",
+          "placeholder": "New name",
+          "required": true
+        },
+        {
+          "name": "emoji",
+          "type": "text",
+          "placeholder": "Emoji",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "next-space",
+      "title": "Next Space",
+      "subtitle": "Orbit",
+      "description": "Switch to the next space.",
+      "mode": "no-view"
+    },
+    {
+      "name": "previous-space",
+      "title": "Previous Space",
+      "subtitle": "Orbit",
+      "description": "Switch to the previous space.",
+      "mode": "no-view"
+    },
+    {
+      "name": "bookmark-space",
+      "title": "Bookmark Space",
+      "subtitle": "Orbit",
+      "description": "Bookmark every tab in the current space into a folder.",
+      "mode": "no-view"
+    },
+    {
+      "name": "new-tab",
+      "title": "New Tab",
+      "subtitle": "Orbit",
+      "description": "Open a new tab in the current space.",
+      "mode": "no-view"
+    },
+    {
+      "name": "new-window",
+      "title": "New Window",
+      "subtitle": "Orbit",
+      "description": "Open a new browser window.",
+      "mode": "no-view"
+    },
+    {
+      "name": "reopen-closed-tab",
+      "title": "Reopen Closed Tab",
+      "subtitle": "Orbit",
+      "description": "Bring back the last closed tab.",
+      "mode": "no-view"
+    },
+    {
+      "name": "close-tab",
+      "title": "Close Tab",
+      "subtitle": "Orbit",
+      "description": "Close the current tab.",
+      "mode": "no-view"
+    },
+    {
+      "name": "duplicate-tab",
+      "title": "Duplicate Tab",
+      "subtitle": "Orbit",
+      "description": "Duplicate the current tab.",
+      "mode": "no-view"
+    },
+    {
+      "name": "reload-tab",
+      "title": "Reload Tab",
+      "subtitle": "Orbit",
+      "description": "Reload the current tab.",
+      "mode": "no-view"
+    },
+    {
+      "name": "hard-reload-tab",
+      "title": "Hard Reload Tab",
+      "subtitle": "Orbit",
+      "description": "Reload the current tab, bypassing the cache.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-pin",
+      "title": "Pin or Unpin Tab",
+      "subtitle": "Orbit",
+      "description": "Pin the current tab to its space, or unpin it.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-mute",
+      "title": "Mute or Unmute Tab",
+      "subtitle": "Orbit",
+      "description": "Mute or unmute the current tab.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-bookmark",
+      "title": "Bookmark or Unbookmark Page",
+      "subtitle": "Orbit",
+      "description": "Bookmark the current page, or remove its bookmark.",
+      "mode": "no-view"
+    },
+    {
+      "name": "copy-link",
+      "title": "Copy Link",
+      "subtitle": "Orbit",
+      "description": "Copy the current tab's URL.",
+      "mode": "no-view"
+    },
+    {
+      "name": "copy-markdown-link",
+      "title": "Copy Markdown Link",
+      "subtitle": "Orbit",
+      "description": "Copy the current tab as a Markdown link.",
+      "mode": "no-view"
+    },
+    {
+      "name": "close-duplicate-tabs",
+      "title": "Close Duplicate Tabs",
+      "subtitle": "Orbit",
+      "description": "Close tabs that duplicate another open tab.",
+      "mode": "no-view"
+    },
+    {
+      "name": "sleep-other-tabs",
+      "title": "Sleep Other Tabs",
+      "subtitle": "Orbit",
+      "description": "Discard every other tab to free memory.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-fullscreen",
+      "title": "Toggle Fullscreen",
+      "subtitle": "Orbit",
+      "description": "Enter or leave fullscreen.",
+      "mode": "no-view"
+    },
+    {
+      "name": "zoom-in",
+      "title": "Zoom in",
+      "subtitle": "Orbit",
+      "description": "Zoom in on the current tab.",
+      "mode": "no-view"
+    },
+    {
+      "name": "zoom-out",
+      "title": "Zoom out",
+      "subtitle": "Orbit",
+      "description": "Zoom out on the current tab.",
+      "mode": "no-view"
+    },
+    {
+      "name": "reset-zoom",
+      "title": "Reset Zoom",
+      "subtitle": "Orbit",
+      "description": "Reset the current tab's zoom.",
+      "mode": "no-view"
+    },
+    {
+      "name": "view-source",
+      "title": "View Source",
+      "subtitle": "Orbit",
+      "description": "Open the page source.",
+      "mode": "no-view"
+    },
+    {
+      "name": "print-page",
+      "title": "Print Page",
+      "subtitle": "Orbit",
+      "description": "Print the current page.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "browserApp",
+      "type": "textfield",
+      "required": false,
+      "title": "Browser app name",
+      "description": "Brought to the front after tab and space actions. Use \"Brave Browser Beta\" or \"Brave Browser Nightly\" for those builds.",
+      "default": "Brave Browser"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "typecheck": "tsc --noEmit"
+  }
+}
