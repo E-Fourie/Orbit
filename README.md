@@ -83,6 +83,8 @@ Each space is a tab group named `<emoji> <name>`.
 
 Extensions can't hide a tab group, only collapse it, so Orbit removes inactive spaces from the sidebar by closing them. Their tabs (name, icon, URL) are saved, backed up, and relaunched from the saved list when you switch back.
 
+The tab you were on loads straight away. The others go to sleep once their name and icon are known and load when you open them, so switching to a big space doesn't load every page at once. Pinned tabs always load. To keep every tab loaded, use **Sleep reopened tabs** in the palette.
+
 **Page state isn't kept:** scroll position, unsent forms and playing media are lost.
 
 ## Permissions

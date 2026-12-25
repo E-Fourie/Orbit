@@ -329,6 +329,8 @@ input::placeholder { color: var(--dim); }
         const nxt = { auto: 'light', light: 'dark', dark: 'auto' }[th];
         cmd(`Theme: ${th}`, `Enter switches to ${nxt}. Auto follows the browser`, '◐', () => send('setSetting', { key: 'theme', value: nxt }), 2);
       }
+      cmd(`Sleep reopened tabs: ${data.sleepRestored === false ? 'off' : 'on'}`, 'When you switch space, its other tabs load only when you open them', '💤',
+        () => send('setSetting', { key: 'sleepRestored', value: data.sleepRestored === false }), 2);
       // current-tab actions
       if (cur) {
         const ta = (title, sub, icon, action, base = 13) => cmd(title, sub, icon, () => send('tabAction', { action }), base);

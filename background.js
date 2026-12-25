@@ -78,6 +78,29 @@ async function spaceTabs(space, win) {
   return out;
 }
 
+// Every space's open tabs, per window, read in one go: Map(windowId -> Map(spaceId -> tabs in order)).
+// Same matching as findGroup (known group id, else title), but it only reads, so it needs no turn in the queue.
+async function liveTabs(spaces) {
+  const [{ groups }, all, tabs] = await Promise.all([getSession(), chrome.tabGroups.query({}), chrome.tabs.query({})]);
+  const byGroup = new Map();
+  for (const t of tabs) {
+    if (t.groupId === NONE) continue;
+    if (!byGroup.has(t.groupId)) byGroup.set(t.groupId, []);
+    byGroup.get(t.groupId).push(t);
+  }
+  const live = new Map();
+  for (const win of new Set(all.map((g) => g.windowId))) {
+    const here = all.filter((g) => g.windowId === win);
+    const mine = new Map();
+    for (const s of spaces) {
+      const g = here.find((x) => x.id === groups[win]?.[s.id]) || here.find((x) => x.title === label(s));
+      if (g) mine.set(s.id, (byGroup.get(g.id) || []).sort((a, b) => a.index - b.index));
+    }
+    live.set(win, mine);
+  }
+  return live;
+}
+
 // Which space does a group belong to?
 async function spaceInfoForGroup(groupId, win, spaces) {
   if (groupId == null || groupId < 0) return null;
@@ -197,24 +220,26 @@ const dlog = (msg) => {
   }).catch(() => {});
 };
 // With several windows a space can have a group in more than one; only the biggest one is the source of truth.
-async function bestWindows(spaces) {
+function bestWindows(spaces, live) {
   const best = new Map();
-  for (const w of await normalWindows())
+  for (const [win, mine] of live)
     for (const s of spaces) {
-      const n = (await spaceTabs(s, w.id)).length;
-      if (n > (best.get(s.id)?.n || 0)) best.set(s.id, { win: w.id, n });
+      const n = mine.get(s.id)?.length || 0;
+      if (n > (best.get(s.id)?.n || 0)) best.set(s.id, { win, n });
     }
   return best;
 }
 const isOrbitPage = (u) => /^chrome-extension:\/\/[^/]+\/(palette-tab|newtab|palette)\.html/.test(u || '');
-async function snapshotWindow(spaces, win, best) {
+async function snapshotWindow(spaces, win, live) {
+  const best = bestWindows(spaces, live);
   // tabMeta remembers each tab's last known url/title/icon: a sleeping (discarded) or just-restored tab can
   // report an empty url, and we must never save that over the real address.
   const { tabMeta = {} } = await chrome.storage.session.get('tabMeta');
+  const metaWas = JSON.stringify(tabMeta);
   for (const s of spaces) {
     if (s.parked) continue; // closed on purpose: its saved tabs are the truth until it is restored
-    if (best && best.get(s.id)?.win !== win) continue;
-    const items = (await spaceTabs(s, win)).filter(({ tab }) => !isOrbitPage(tab.url || tab.pendingUrl));
+    if (best.get(s.id)?.win !== win) continue;
+    const items = (live.get(win)?.get(s.id) || []).map((tab) => ({ tab })).filter(({ tab }) => !isOrbitPage(tab.url || tab.pendingUrl));
     if (!items.length) continue;
     const prev = new Map((s.tabs || []).map((x) => [x.url, x]));
     const next = [];
@@ -237,7 +262,7 @@ async function snapshotWindow(spaces, win, best) {
     const ai = items.findIndex((x) => x.tab.active);
     if (ai >= 0) s.activeIdx = Math.min(ai, next.length - 1);
   }
-  await chrome.storage.session.set({ tabMeta });
+  if (JSON.stringify(tabMeta) !== metaWas) await chrome.storage.session.set({ tabMeta });
   await snapshotPins(spaces, win);
 }
 
@@ -299,21 +324,28 @@ async function swapPins(target, win) {
   }
 }
 
+// Soon after things settle, but never later than SNAP_MAX: a page that keeps changing its title can't hold it off.
+const SNAP_MAX = 5000;
 let snapTimer;
+let snapSince = 0;
 function scheduleSnapshot() {
   clearTimeout(snapTimer);
-  const wait = Math.max(1000, pinsLockUntil - Date.now() + 200);
-  snapTimer = setTimeout(
-    () =>
-      enqueue(async () => {
-        const { spaces } = await getState();
-        if (!spaces.length) return;
-        const best = await bestWindows(spaces);
-        for (const w of await normalWindows()) await snapshotWindow(spaces, w.id, best);
-        await chrome.storage.local.set({ spaces });
-      }),
-    wait
-  );
+  const now = Date.now();
+  snapSince ||= now;
+  const wait = Math.max(Math.min(1000, snapSince + SNAP_MAX - now), pinsLockUntil - now + 200, 0);
+  snapTimer = setTimeout(() => {
+    snapSince = 0;
+    enqueue(snapshotAll).catch(() => {});
+  }, wait);
+}
+async function snapshotAll() {
+  const { spaces } = await getState();
+  if (!spaces.length) return;
+  const was = JSON.stringify(spaces);
+  const live = await liveTabs(spaces);
+  for (const w of await normalWindows()) await snapshotWindow(spaces, w.id, live);
+  // Saving also redraws the icon and checks the menu, so only save when something is different.
+  if (JSON.stringify(spaces) !== was) await chrome.storage.local.set({ spaces });
 }
 
 // ---------- toolbar icon follows the active space ----------
@@ -330,15 +362,19 @@ function drawIcon(size, emoji, color) {
   x.fillText(emoji, size / 2, size / 2 + size * 0.06);
   return x.getImageData(0, 0, size, size);
 }
+let iconShown = null; // what the toolbar icon shows now
 async function updateIcon() {
   try {
     const win = await mainWindowId();
     const { spaces } = await getState();
     const cur = await currentSpaceId(win, spaces);
     const s = spaces.find((x) => x.id === cur);
+    const want = s ? `${s.emoji}|${s.color}|${s.name}` : '';
+    if (want === iconShown) return;
     if (!s) {
       await chrome.action.setIcon({ path: { 16: 'icons/16.png', 32: 'icons/32.png', 48: 'icons/48.png' } });
       await chrome.action.setTitle({ title: 'Spaces' });
+      iconShown = want;
       return;
     }
     const col = COLORS[s.color] || '#5f6368';
@@ -346,6 +382,7 @@ async function updateIcon() {
       imageData: { 16: drawIcon(16, s.emoji || '📁', col), 32: drawIcon(32, s.emoji || '📁', col), 48: drawIcon(48, s.emoji || '📁', col) },
     });
     await chrome.action.setTitle({ title: `Orbit — ${s.name}` });
+    iconShown = want;
   } catch (e) {
     console.warn('Spaces: icon update failed', e);
   }
@@ -357,40 +394,84 @@ const scheduleIcon = () => {
 };
 
 // ---------- core operations ----------
-async function restoreSpace(space, win) {
+// Tabs reopened in the background go to sleep once their name and icon are known, so a space with many tabs doesn't
+// load every page at once; each loads when you open it. Never before the page has an address of its own: a tab put to
+// sleep earlier than that loses it.
+const napping = new Map(); // tab id -> timer
+const napIn = (id, ms) => {
+  clearTimeout(napping.get(id));
+  napping.set(id, setTimeout(() => nap(id), ms));
+};
+async function nap(id) {
+  napping.delete(id);
+  const t = await chrome.tabs.get(id).catch(() => null);
+  if (!t?.url || !/^https?:/.test(t.url) || t.active || t.pinned || t.audible || t.discarded) return;
+  await chrome.tabs.discard(id).catch(() => {});
+}
+chrome.tabs.onUpdated.addListener((id, ci, tab) => {
+  if (!napping.has(id) || !tab.url) return;
+  if (ci.status === 'complete') napIn(id, 300);
+  else if (ci.title) napIn(id, 1500);
+});
+chrome.tabs.onRemoved.addListener((id) => {
+  clearTimeout(napping.get(id));
+  napping.delete(id);
+});
+
+async function createSaved(win, u, extra) {
+  const make = (url) => chrome.tabs.create({ windowId: win, url, active: false, ...extra });
+  try {
+    return await make(u);
+  } catch (e) {
+    if (u?.startsWith('brave://')) return make(u.replace('brave://', 'chrome://'));
+    if (u?.startsWith('chrome://')) return make(u.replace('chrome://', 'brave://'));
+    throw e;
+  }
+}
+
+// Reopen a space's saved tabs. The one you were on comes first, showing at once if `show`; the rest follow together.
+async function restoreSpace(space, win, show) {
   const saved = space.tabs?.length ? space.tabs : [{ url: '' }];
   const ai = Math.min(Math.max(space.activeIdx || 0, 0), saved.length - 1);
-  const made = [];
-  for (let i = 0; i < saved.length; i++) {
+  const { settings = {} } = await chrome.storage.local.get('settings');
+  const ids = new Array(saved.length).fill(null);
+  const open = async (i, extra) => {
     try {
-      const u = saved[i].url || undefined;
-      let t;
-      try {
-        t = await chrome.tabs.create({ windowId: win, url: u, active: false });
-      } catch (e) {
-        if (u?.startsWith('brave://')) t = await chrome.tabs.create({ windowId: win, url: u.replace('brave://', 'chrome://'), active: false });
-        else if (u?.startsWith('chrome://')) t = await chrome.tabs.create({ windowId: win, url: u.replace('chrome://', 'brave://'), active: false });
-        else throw e;
-      }
-      made.push({ id: t.id, i });
-      if (saved[i].url) {
-        const { tabMeta = {} } = await chrome.storage.session.get('tabMeta');
-        tabMeta[t.id] = { url: saved[i].url, title: saved[i].title || '', favIconUrl: saved[i].favIconUrl || '' };
-        await chrome.storage.session.set({ tabMeta });
-      }
+      ids[i] = (await createSaved(win, saved[i].url || undefined, extra)).id;
     } catch {
       /* some internal URLs can't be opened by extensions – skip */
     }
-  }
-  if (!made.length) {
-    const t = await chrome.tabs.create({ windowId: win, active: false });
-    made.push({ id: t.id, i: 0 });
-  }
-  const keep = made.find((x) => x.i === ai) || made[0];
-  const gid = await chrome.tabs.group({ tabIds: made.map((x) => x.id), createProperties: { windowId: win } });
+  };
+  await open(ai, { active: !!show });
+  let keep = ids[ai];
+  if (keep == null) keep = (await chrome.tabs.create({ windowId: win, active: !!show })).id;
+  const gid = await chrome.tabs.group({ tabIds: [keep], createProperties: { windowId: win } });
   await chrome.tabGroups.update(gid, { title: label(space), color: space.color, collapsed: false });
   await setGroupMapping(win, space.id, gid);
-  return keep.id;
+
+  const first = (await chrome.tabs.get(keep)).index;
+  await Promise.all(saved.map((_, i) => (i === ai ? null : open(i, { index: first + i }))));
+  const rest = ids.filter((id, i) => id != null && i !== ai);
+  if (rest.length) {
+    await chrome.tabs.group({ tabIds: rest, groupId: gid });
+    // They were opened all at once: put them in the saved order if any landed out of place.
+    const order = ids[ai] == null ? [keep, ...rest] : ids.filter((id) => id != null);
+    const now = (await chrome.tabs.query({ groupId: gid })).sort((a, b) => a.index - b.index);
+    if (now.some((t, i) => t.id !== order[i])) await chrome.tabs.move(order, { index: now[0].index }).catch(() => {});
+  }
+  const { tabMeta = {} } = await chrome.storage.session.get('tabMeta');
+  const openIds = new Set((await chrome.tabs.query({})).map((t) => String(t.id)));
+  for (const id of Object.keys(tabMeta)) if (!openIds.has(id)) delete tabMeta[id]; // tabs closed since
+  ids.forEach((id, i) => {
+    if (id != null && saved[i].url) tabMeta[id] = { url: saved[i].url, title: saved[i].title || '', favIconUrl: saved[i].favIconUrl || '' };
+  });
+  await chrome.storage.session.set({ tabMeta });
+  if (settings.sleepRestored !== false)
+    for (const id of rest) {
+      napIn(id, 20000); // sooner once it has loaded (above), or now if it already has
+      chrome.tabs.get(id).then((t) => t.status === 'complete' && napIn(id, 300)).catch(() => {});
+    }
+  return keep;
 }
 
 async function switchSpace(spaceId, win, preferTabId) {
@@ -399,7 +480,7 @@ async function switchSpace(spaceId, win, preferTabId) {
   const target = spaces.find((s) => s.id === spaceId);
   if (!target) return;
 
-  await snapshotWindow(spaces, win, await bestWindows(spaces));
+  await snapshotWindow(spaces, win, await liveTabs(spaces));
   dlog(`switch -> ${target.name}; saved: ${spaces.map((s) => `${s.name}=${(s.tabs || []).length}${s.parked ? 'P' : ''}`).join(' ')}`);
   // safety copy of everything saved, taken before anything can be closed
   await chrome.storage.local.set({ spaces, spacesBackup: { at: Date.now(), spaces: JSON.parse(JSON.stringify(spaces)) } });
@@ -417,7 +498,7 @@ async function switchSpace(spaceId, win, preferTabId) {
     activeTabId = pick.tab.id;
     target.parked = false;
   } else {
-    activeTabId = await restoreSpace(target, win);
+    activeTabId = await restoreSpace(target, win, true);
     target.parked = false;
   }
   await chrome.tabs.update(activeTabId, { active: true });
@@ -596,26 +677,29 @@ async function cycle(dir) {
 }
 
 // ---------- view for the popup ----------
+// Only reads, so the palette can ask for it without waiting for a save or switch in the queue.
 async function getView() {
-  const win = await mainWindowId();
-  const { spaces } = await getState();
-  const cur = await currentSpaceId(win, spaces);
-  const owner = await ownerFor(win, spaces);
-  const out = [];
+  const [win, { spaces }, { active }, { pinOwner = {} }] = await Promise.all([
+    mainWindowId(), getState(), getSession(), chrome.storage.local.get('pinOwner'),
+  ]);
+  const [live, inWin] = await Promise.all([liveTabs(spaces), chrome.tabs.query({ windowId: win })]);
+  const mine = live.get(win) || new Map();
+  const has = (id) => spaces.some((s) => s.id === id);
+  const at = inWin.find((t) => t.active);
+  const cur = spaces.find((s) => mine.get(s.id)?.some((t) => t.id === at?.id))?.id ?? (has(active[win]) ? active[win] : null);
+  const owner = has(pinOwner[win]) ? pinOwner[win] : cur;
+  const pinned = inWin.filter((t) => t.pinned).sort((a, b) => a.index - b.index);
   const info = (t) => ({ id: t.id, title: t.title, url: t.url, favIconUrl: t.favIconUrl, active: t.active });
-  for (const s of spaces) {
-    const items = await spaceTabs(s, win);
-    const open = items.length > 0;
-    const tabs = open
-      ? items.map(({ tab }) => info(tab))
-      : (s.tabs || []).map((t) => ({ ...t }));
-    const pins =
-      s.id === owner
-        ? (await chrome.tabs.query({ windowId: win, pinned: true })).sort((a, b) => a.index - b.index).map(info)
-        : (s.pins || []).map((p) => ({ ...p }));
-    out.push({ id: s.id, name: s.name, emoji: s.emoji, color: s.color, open, tabs, pins, current: s.id === cur });
-  }
-  return { spaces: out };
+  return {
+    spaces: spaces.map((s) => {
+      const items = mine.get(s.id) || [];
+      return {
+        id: s.id, name: s.name, emoji: s.emoji, color: s.color, open: items.length > 0, current: s.id === cur,
+        tabs: items.length ? items.map(info) : (s.tabs || []).map((t) => ({ ...t })),
+        pins: s.id === owner ? pinned.map(info) : (s.pins || []).map((p) => ({ ...p })),
+      };
+    }),
+  };
 }
 
 // ---------- messaging ----------
@@ -772,13 +856,18 @@ const handlers = {
     await chrome.windows.update(t.windowId, { focused: true });
   },
   paletteData: async () => {
-    const view = await enqueue(getView);
     const win = await mainWindowId();
-    const [t] = await chrome.tabs.query({ active: true, windowId: win });
-    const bookmarked = t?.url ? (await chrome.bookmarks.search({ url: t.url }).catch(() => [])).length > 0 : false;
-    const { settings = {} } = await chrome.storage.local.get('settings');
-    const scheme = settings.theme === 'light' || settings.theme === 'dark' ? settings.theme : await browserScheme();
-    return { spaces: view.spaces, scheme, theme: settings.theme || 'auto', cur: t ? { id: t.id, pinned: t.pinned, url: t.url, title: t.title, bookmarked, muted: !!t.mutedInfo?.muted, audible: !!t.audible } : null };
+    const [view, [t], { settings = {} }] = await Promise.all([
+      getView(), chrome.tabs.query({ active: true, windowId: win }), chrome.storage.local.get('settings'),
+    ]);
+    // Icons written out in full can be big, and the palette has its own source for a web page's icon.
+    for (const s of view.spaces) for (const x of [...s.tabs, ...s.pins]) if (x.favIconUrl?.startsWith('data:') && /^https?:/.test(x.url || '')) x.favIconUrl = '';
+    const [marks, scheme] = await Promise.all([
+      t?.url ? chrome.bookmarks.search({ url: t.url }).catch(() => []) : [],
+      settings.theme === 'light' || settings.theme === 'dark' ? settings.theme : browserScheme(),
+    ]);
+    const bookmarked = marks.length > 0;
+    return { spaces: view.spaces, scheme, theme: settings.theme || 'auto', sleepRestored: settings.sleepRestored !== false, cur: t ? { id: t.id, pinned: t.pinned, url: t.url, title: t.title, bookmarked, muted: !!t.mutedInfo?.muted, audible: !!t.audible } : null };
   },
   // url null = blank new tab. New tabs are adopted into the active space by the usual listeners.
   openUrl: async ({ url, current, tabId }) => {
@@ -1016,12 +1105,25 @@ const primeTabGroups = chrome.tabs
   .then((ts) => ts.forEach((t) => tabGroupOf.set(t.id, t.groupId)))
   .catch(() => {});
 chrome.tabs.onCreated.addListener((t) => tabGroupOf.set(t.id, t.groupId));
+// A tab being closed is reported as leaving its group just before it goes: remember which one, briefly.
+const justLeft = new Map(); // tab id -> { g, at }
 chrome.tabs.onUpdated.addListener((id, ci) => {
-  if (ci.groupId !== undefined) tabGroupOf.set(id, ci.groupId);
+  if (ci.groupId === undefined) return;
+  const was = tabGroupOf.get(id);
+  if (ci.groupId === NONE && was != null && was !== NONE) justLeft.set(id, { g: was, at: Date.now() });
+  else justLeft.delete(id);
+  tabGroupOf.set(id, ci.groupId);
+});
+// Putting a tab to sleep can give it a new id
+chrome.tabs.onReplaced.addListener((added, removed) => {
+  if (tabGroupOf.has(removed)) tabGroupOf.set(added, tabGroupOf.get(removed));
+  tabGroupOf.delete(removed);
 });
 chrome.tabs.onRemoved.addListener(async (tabId, info) => {
   await primeTabGroups;
-  const g = tabGroupOf.get(tabId);
+  const left = justLeft.get(tabId);
+  const g = left && Date.now() - left.at < 1000 ? left.g : tabGroupOf.get(tabId);
+  justLeft.delete(tabId);
   tabGroupOf.delete(tabId);
   if (info.isWindowClosing || g == null || g < 0) return;
   enqueue(async () => {
@@ -1075,7 +1177,6 @@ chrome.tabs.onCreated.addListener((created) =>
 // ---------- keep saved state fresh ----------
 [
   chrome.tabs.onCreated,
-  chrome.tabs.onUpdated,
   chrome.tabs.onRemoved,
   chrome.tabs.onMoved,
   chrome.tabs.onAttached,
@@ -1083,6 +1184,10 @@ chrome.tabs.onCreated.addListener((created) =>
   chrome.tabs.onActivated,
   chrome.tabGroups.onMoved,
 ].forEach((ev) => ev.addListener(scheduleSnapshot));
+// Only changes that are saved: not loading, sound or sleeping
+chrome.tabs.onUpdated.addListener((_id, ci) => {
+  if (['url', 'title', 'favIconUrl', 'pinned', 'groupId'].some((k) => k in ci)) scheduleSnapshot();
+});
 
 chrome.tabGroups.onCreated.addListener(scheduleAdopt);
 chrome.tabGroups.onUpdated.addListener((group) => {
