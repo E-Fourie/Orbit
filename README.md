@@ -30,7 +30,7 @@ Prefer Raycast? Run `raycast/install.sh` to control Orbit's tabs and spaces from
 
 Fuzzy-search every tab across all spaces, plus matching bookmarks and your most-visited history (like the address bar). You can also switch spaces, run commands, or type a URL or search.
 
-- **Enter** runs the highlighted row.
+- **Enter** runs the highlighted row. That's a web search, unless what you typed clearly names an open tab (its site, or words from a short title), a space or a command. Looser matches are listed below the search.
 - **Shift+Enter** always searches the web (or opens the typed URL) in a new tab.
 - **Esc** or a click outside closes it.
 - It follows the browser's light/dark preference. Use the **Theme** command to force light or dark.
