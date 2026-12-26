@@ -88,6 +88,9 @@ input::placeholder { color: var(--dim); }
     }
   }
 
+  // Titles longer than this (shop listings, mostly) hold so many words and letters that they match nearly anything.
+  const LONG = 60;
+
   // Every whitespace-separated token must match; substring beats subsequence, title beats the rest.
   function score(q, e) {
     const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -100,7 +103,7 @@ input::placeholder { color: var(--dim); }
       const i = title.indexOf(t);
       if (i >= 0) s = 100 - Math.min(i, 50) + (i === 0 || /\W/.test(title[i - 1]) ? 30 : 0);
       else if (rest.includes(t)) s = 40;
-      else {
+      else if (title.length <= LONG && t.length > 2) {
         let j = 0;
         for (const c of title) if (c === t[j]) j++;
         if (j === t.length) s = 10;
@@ -109,6 +112,27 @@ input::placeholder { color: var(--dim); }
       total += s;
     }
     return total + e.base;
+  }
+
+  // Whether a row is clearly what was typed, so Enter should go there instead of searching the web: its site
+  // ("ali" → aliexpress.com, "gmail" → "Inbox - Gmail"), or every word starting a word of a short title.
+  // History and bookmarks are only ever suggestions below the search.
+  function strong(q, e) {
+    if (e.kind === 'History' || e.kind === 'Bookmark') return false;
+    const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const title = e.title.toLowerCase();
+    if (e.url) {
+      let host = '';
+      try {
+        host = new URL(e.url).hostname;
+      } catch {}
+      const labels = host.split('.');
+      if ((labels.length > 1 ? labels.slice(0, -1) : labels).some((l) => l !== 'www' && l.startsWith(toks.join('')))) return true;
+      if (title.split(/\s[-–—|·]\s/).pop().startsWith(toks.join(' '))) return true;
+    }
+    if (title.length > LONG) return false;
+    const words = title.split(/[^\p{L}\p{N}]+/u);
+    return toks.every((t) => words.some((w) => w.startsWith(t)));
   }
 
   window.orbitPalette = function mount(root, { close, newTab }) {
@@ -422,7 +446,9 @@ input::placeholder { color: var(--dim); }
         results = entries
           .map((e) => ({ e, s: e.always ? e.base + 1 : score(body, e) }))
           .filter((x) => x.s >= 0 || x.e.always)
-          .sort((a, b) => b.s - a.s)
+          // clear matches, then the web search, then looser matches
+          .map((x) => ({ ...x, tier: !webEntry || (x.e === webEntry && x.e.kind === 'Open') || (x.e !== webEntry && strong(body, x.e)) ? 2 : x.e === webEntry ? 1 : 0 }))
+          .sort((a, b) => b.tier - a.tier || b.s - a.s)
           .slice(0, 50)
           .map((x) => x.e);
       }
