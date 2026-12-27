@@ -8,14 +8,15 @@ PREFS="$HOME/Library/Application Support/BraveSoftware/Brave-Browser/Default/Pre
 mkdir -p shots
 bad=0
 check() { if "${@:2}"; then echo "ok   $1"; else echo "FAIL $1"; bad=1; fi; }
-shot() { screencapture -x "shots/$1.png"; }
+shot() { echo "at $(date +%T): $1"; screencapture -x "shots/$1.png"; }
 pref() { python3 -c 'import json,sys
 v=json.load(open(sys.argv[1]))
 for k in sys.argv[2].split("."): v=v.get(k,{}) if isinstance(v,dict) else {}
 print(json.dumps(v))' "$PREFS" "$1"; }
 start() { open -a "$APP" --args --no-first-run --no-default-browser-check --load-extension="$PWD" --disable-features=DisableLoadExtensionCommandLineSwitch "$@"; sleep 12; }
-quit() { osascript -e 'tell application "Brave Browser" to quit'; for _ in $(seq 40); do pgrep -xq "Brave Browser" || break; sleep .5; done; sleep 1; }
-press() { osascript -e 'tell application "Brave Browser" to activate' -e 'delay 1' -e "tell application \"System Events\" to keystroke \"s\" using $1"; sleep 3; }
+# Nothing here talks to Brave by AppleScript: macOS would ask permission, and nobody is there to give it
+quit() { osascript -l JavaScript -e 'ObjC.import("AppKit"); for (const a of $.NSRunningApplication.runningApplicationsWithBundleIdentifier("com.brave.Browser").js) a.terminate' >/dev/null; for _ in $(seq 40); do pgrep -xq "Brave Browser" || break; sleep .5; done; sleep 1; }
+press() { open -a "$APP"; sleep 1; osascript -e "tell application \"System Events\" to keystroke \"s\" using $1"; sleep 3; }
 
 python3 -m http.server 8123 --directory icons >/dev/null 2>&1 &
 trap 'kill %1' EXIT
@@ -61,11 +62,13 @@ start http://localhost:8123/128.png
 sleep 8
 open -a "$APP" http://localhost:8123/48.png; sleep 4
 shot 5-outside-link
-osascript -e 'tell application "Brave Browser" to get {URL of active tab of every window, name of every window}'
+osascript -e 'tell application "System Events" to tell process "Brave Browser" to get {name, size} of every window'
 quit
 python3 mac/setup.py --undo --yes; check "undo finishes" test $? -eq 0
 check "the icon is off" test ! -e "$APP/Icon"$'\r'
 start http://localhost:8123/icon.svg
 check "Brave still starts" pgrep -xq "Brave Browser"
 shot 6-undone
+# The pictures again, small, in the log, for anyone who can only read that
+for f in shots/*.png; do sips -Z 1000 -s format jpeg -s formatOptions 60 "$f" --out /tmp/s.jpg >/dev/null && echo "SHOT $(basename "$f" .png) $(base64 -i /tmp/s.jpg | tr -d '\n')"; done
 exit $bad

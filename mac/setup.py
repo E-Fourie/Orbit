@@ -133,7 +133,7 @@ function run([app, png]) {
   return $.NSWorkspace.sharedWorkspace.setIconForFileOptions(image, app, 0) ? 'ok' : 'no';
 }"""
     r = subprocess.run(["osascript", "-l", "JavaScript", "-e", script, APP] + ([] if undo else [LOGO]),
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, timeout=120)
     if r.stdout.strip() != "ok" or has_icon() == undo:
         say("! macOS didn't allow Brave's icon to change. Open System Settings → Privacy & Security → App Management,")
         say("  turn on Terminal (or the app you ran this from), then run this again.")
@@ -160,7 +160,16 @@ def close_brave(yes):
         print("not sent is lost, and private windows don't come back.")
         if input("Close Brave now? [y/N] ").strip().lower() not in ("y", "yes"):
             sys.exit("Nothing changed.")
-    subprocess.run(["osascript", "-e", f'tell application "{APP}" to quit'], capture_output=True)
+    # The way the Dock asks an app to quit. Telling Brave directly makes macOS ask permission to control it first.
+    script = """ObjC.import('AppKit');
+function run([app]) {
+  for (const a of $.NSWorkspace.sharedWorkspace.runningApplications.js)
+    if (a.bundleURL.js && a.bundleURL.path.js === app) a.terminate;
+}"""
+    try:
+        subprocess.run(["osascript", "-l", "JavaScript", "-e", script, APP], capture_output=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        pass
     for _ in range(60):
         if not running():
             time.sleep(1)

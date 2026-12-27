@@ -12,7 +12,7 @@ concurrency:
 jobs:
   brave:
     runs-on: macos-15
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: brew install --cask brave-browser
