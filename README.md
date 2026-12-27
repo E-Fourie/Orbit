@@ -116,7 +116,7 @@ Plain JavaScript, no build step. Edit a file, then run **Reload Orbit** from the
 | `offscreen.*` | Offscreen document for clipboard |
 | `bridge.js` | Connection to the Raycast native host (`raycast/`) |
 
-Regenerate icons with `python3 tools/make-icons.py` (needs Pillow).
+Regenerate icons from `icons/icon.svg` with `node tools/make-icons.cjs` (needs Playwright).
 
 ## License
 
