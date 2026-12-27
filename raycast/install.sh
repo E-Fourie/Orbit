@@ -100,7 +100,7 @@ fi
 
 # 1. native host ----------------------------------------------------------------------------------
 bold "1/3  Native host"
-grep -q '"nativeMessaging"' "$ORBIT_DIR/manifest.json" && grep -q "importScripts('bridge.js')" "$ORBIT_DIR/background.js" \
+grep -q '"nativeMessaging"' "$ORBIT_DIR/manifest.json" && grep -q "importScripts(.*'bridge.js'" "$ORBIT_DIR/background.js" \
   || die "$ORBIT_DIR doesn't look like an Orbit checkout with the Raycast bridge (bridge.js)."
 
 mkdir -p "$HOST_DIR" && chmod 700 "$HOST_DIR"
@@ -111,6 +111,10 @@ exec "$PY" "$HOST_DIR/orbit_host.py"
 WRAP
 chmod 755 "$HOST_DIR/orbit-host" "$HOST_DIR/orbit_host.py"
 ok "host installed in ~/.orbit (python: $PY)"
+
+# Brave uses the folder's name exactly as it is on disk, but ~/Github and ~/GitHub are the same place to a shell.
+ORBIT_DIR="$("$PY" -c 'import fcntl, os, sys
+print(fcntl.fcntl(os.open(sys.argv[1], os.O_RDONLY), 50, bytes(1024)).rstrip(b"\0").decode())  # 50: F_GETPATH' "$ORBIT_DIR" 2>/dev/null || echo "$ORBIT_DIR")"
 
 # An unpacked extension's ID is derived from its folder path, so it's known even before Orbit is loaded.
 EXT_ID="${ORBIT_EXTENSION_ID:-$("$PY" -c '
