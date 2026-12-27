@@ -1,0 +1,44 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "convert-files",
+  "title": "Convert Files",
+  "description": "Convert the files selected in Finder: images to any image type, documents, slides and sheets to PDF, PDFs to images.",
+  "icon": "icon.png",
+  "author": "local",
+  "platforms": ["macOS"],
+  "categories": ["Productivity", "Media"],
+  "license": "MIT",
+  "commands": [
+    { "name": "convert", "title": "Convert File", "subtitle": "Finder selection", "description": "Pick a type to convert the files selected in Finder to.", "mode": "view", "keywords": ["image", "photo", "pdf", "word", "heic", "webp", "change", "format"] },
+    { "name": "to-pdf", "title": "Convert to PDF", "subtitle": "Finder selection", "description": "Save a PDF copy of each selected file.", "mode": "no-view", "keywords": ["word", "docx", "powerpoint", "excel"] },
+    { "name": "to-jpg", "title": "Convert to JPG", "subtitle": "Finder selection", "description": "Save a JPG copy of each selected image, or of each page of a PDF.", "mode": "no-view", "keywords": ["jpeg", "heic", "image"] },
+    { "name": "to-png", "title": "Convert to PNG", "subtitle": "Finder selection", "description": "Save a PNG copy of each selected image, or of each page of a PDF.", "mode": "no-view", "keywords": ["image"] }
+  ],
+  "preferences": [
+    {
+      "name": "quality", "type": "dropdown", "required": false, "title": "Image quality",
+      "description": "For JPG, WebP, HEIC and AVIF.", "default": "90",
+      "data": [{ "title": "Best (larger files)", "value": "97" }, { "title": "High", "value": "90" }, { "title": "Smaller files", "value": "75" }]
+    }
+  ],
+  "dependencies": {
+    "@jsquash/webp": "1.5.0",
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "postinstall": "cp node_modules/@jsquash/webp/codec/enc/webp_enc_simd.wasm assets/webp_enc.wasm",
+    "helper": "swiftc -O -swift-version 5 helper/convert.swift -o assets/convert-helper",
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "typecheck": "tsc --noEmit",
+    "test": "esbuild test/unit.ts test/selftest.ts --bundle --platform=node --format=cjs --outdir=.test --log-level=error && node --test .test/unit.js",
+    "selftest": "npm run -s test && node .test/selftest.js"
+  }
+}

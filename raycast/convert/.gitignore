@@ -1,0 +1,4 @@
+node_modules
+.test
+assets/convert-helper
+assets/webp_enc.wasm
