@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { environment, getPreferenceValues, getSelectedFinderItems, open, showHUD, showInFinder, showToast, Toast } from "@raycast/api";
+import { environment, getPreferenceValues, getSelectedFinderItems, launchCommand, LaunchType, open, showHUD, showInFinder, showToast, Toast } from "@raycast/api";
 import { combine, convert, Env } from "./convert";
 import { Format, FORMATS, kindOf, targets } from "./targets";
 
@@ -62,8 +62,14 @@ export async function convertAll(files: string[], format: Format | "combined"): 
   else if (failed.length === 1 && files.length === 1 && fs.existsSync(files[0])) toast.primaryAction = { title: "Open the File", onAction: () => open(files[0]) };
 }
 
-/** The one-step commands: Convert to PDF, JPG or PNG. */
-export async function quick(format: Format): Promise<void> {
+export interface Job {
+  files: string[];
+  format: Format | "combined";
+}
+
+/** The one-step commands: Convert to PDF, JPG or PNG. Convert File hands its choice to one of these (see hand). */
+export async function quick(format: Format, job?: Job): Promise<void> {
+  if (job) return convertAll(job.files, job.format);
   try {
     const files = await selection();
     const can = targets(files).find((t) => t.format === format)?.files;
@@ -72,5 +78,17 @@ export async function quick(format: Format): Promise<void> {
     await convertAll(can, format);
   } catch (e) {
     await showToast({ style: Toast.Style.Failure, title: "Nothing converted", message: (e as Error).message });
+  }
+}
+
+/**
+ * Run a job in a command of its own. Raycast stops a command with a window soon after the window closes, which would
+ * cut off a long document; one without a window runs until it's done.
+ */
+export async function hand(job: Job): Promise<void> {
+  try {
+    await launchCommand({ name: "to-pdf", type: LaunchType.UserInitiated, context: { ...job } });
+  } catch {
+    await convertAll(job.files, job.format); // Convert to PDF is turned off in Raycast's settings
   }
 }

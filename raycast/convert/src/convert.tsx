@@ -2,7 +2,7 @@ import path from "node:path";
 import { Action, ActionPanel, Icon, List, popToRoot, closeMainWindow } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { run } from "./lib/convert";
-import { convertAll, env, selection } from "./lib/finder";
+import { env, hand, selection } from "./lib/finder";
 import { Format, FORMATS, kindOf, targets } from "./lib/targets";
 
 const ICON: Partial<Record<Format, Icon>> = { pdf: Icon.Document };
@@ -22,7 +22,7 @@ export default function Convert() {
   const images = files.filter((f) => kindOf(f) === "image");
   const go = async (list: string[], format: Format | "combined") => {
     await closeMainWindow();
-    await convertAll(list, format);
+    await hand({ files: list, format });
     await popToRoot();
   };
   return (

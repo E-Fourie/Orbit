@@ -1,3 +1,4 @@
-import { quick } from "./lib/finder";
+import type { LaunchProps } from "@raycast/api";
+import { Job, quick } from "./lib/finder";
 
-export default () => quick("png");
+export default (props: LaunchProps<{ launchContext?: Job }>) => quick("png", props.launchContext);

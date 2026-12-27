@@ -14,6 +14,8 @@ const app = (name: string) => ["/Applications", `${process.env.HOME}/Application
 const microsoft = (name: string, items: string, save: string) => `
 on run argv
   set {stem, outPath, wasOpen} to argv
+  set outFile to POSIX file outPath
+  set oldStyle to outFile as text -- "Macintosh HD:Users:…", which some versions want instead
   tell application "${name}"
     set d to missing value
     repeat 240 times
@@ -24,14 +26,18 @@ on run argv
       delay 0.25
     end repeat
     if d is missing value then error "${name} didn't open the file."
-    set oops to ""
-    try
-      with timeout of 170 seconds
-        ${save}
-      end timeout
-    on error m
-      set oops to m
-    end try
+    repeat with q in {outPath, oldStyle}
+      set p to contents of q
+      set oops to ""
+      try
+        with timeout of 170 seconds
+          ${save}
+        end timeout
+        exit repeat
+      on error m
+        set oops to m
+      end try
+    end repeat
     repeat with x in (get ${items})
       if (name of x) starts with stem then
         close x saving no
@@ -44,19 +50,21 @@ on run argv
 end run`;
 
 const SCRIPTS = {
-  "Microsoft Word": microsoft("Microsoft Word", "documents", `save as d file name outPath file format format PDF`),
-  "Microsoft PowerPoint": microsoft("Microsoft PowerPoint", "presentations", `save d in (POSIX file outPath) as save as PDF`),
-  "Microsoft Excel": microsoft("Microsoft Excel", "workbooks", `save workbook as d filename outPath file format PDF file format with overwrite`),
+  "Microsoft Word": microsoft("Microsoft Word", "documents", `save as d file name p file format format PDF`),
+  "Microsoft PowerPoint": microsoft("Microsoft PowerPoint", "presentations", `save d in outFile as save as PDF`),
+  "Microsoft Excel": microsoft("Microsoft Excel", "workbooks", `save workbook as d filename p file format PDF file format with overwrite`),
 };
 const iwork = (name: string) => `
 on run argv
   set {inPath, outPath, wasOpen} to argv
+  set inFile to POSIX file inPath
+  set outFile to POSIX file outPath
   tell application "${name}"
-    set d to open (POSIX file inPath)
+    set d to open inFile
     set oops to ""
     try
       with timeout of 170 seconds
-        export d to (POSIX file outPath) as PDF
+        export d to outFile as PDF
       end timeout
     on error m
       set oops to m
@@ -67,7 +75,7 @@ on run argv
   end tell
 end run`;
 
-const isOpen = (name: string) => run("/usr/bin/pgrep", ["-x", name]).then(() => "yes", () => "no");
+const isOpen = (name: string) => run("/usr/bin/pgrep", ["-f", `/${name}.app/Contents/MacOS/`]).then(() => "yes", () => "no");
 
 const CHOICE: Record<"doc" | "slides" | "sheet", [keyof typeof SCRIPTS, string, string]> = {
   doc: ["Microsoft Word", "Pages", "pages"],

@@ -17,7 +17,7 @@ export interface Env {
   quality: number;
 }
 
-export const run = (cmd: string, args: string[], timeout = 180_000) =>
+export const run = (cmd: string, args: string[], timeout = 400_000) =>
   new Promise<string>((resolve, reject) =>
     execFile(cmd, args, { timeout, maxBuffer: 8 << 20 }, (e, out, err) =>
       e
