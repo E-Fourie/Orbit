@@ -24,7 +24,7 @@ Rebind any of these at `brave://extensions/shortcuts`.
 
 ## Raycast
 
-Run `raycast/install.sh` to find tabs, spaces and pages from any app with Raycast, and to convert files selected in Finder. See [raycast/README.md](raycast/README.md).
+Run `raycast/install.sh` to find tabs, spaces and pages from any app with Raycast. See [raycast/README.md](raycast/README.md).
 
 ## Command palette
 
