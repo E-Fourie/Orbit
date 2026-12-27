@@ -1,0 +1,20 @@
+name: Raycast on a Mac
+# Builds the converter's helper on a Mac and runs every conversion for real. (Free: this repository is public.)
+on:
+  push:
+    paths: ['raycast/**', '.github/workflows/raycast-mac.yml']
+permissions: { contents: read }
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund && npm run helper && npm run typecheck && npm run selftest
+        working-directory: raycast/convert
+      - run: npm run build
+        working-directory: raycast/convert
+      - run: npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run build
+        working-directory: raycast/extension

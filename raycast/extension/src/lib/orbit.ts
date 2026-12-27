@@ -42,6 +42,8 @@ export interface CurrentTab {
 export interface State {
   spaces: Space[];
   cur: CurrentTab | null;
+  /** When each open tab was last looked at, and whether it's playing sound. Missing from an Orbit older than 0.17. */
+  use?: Record<string, { at: number; audible: boolean }>;
 }
 
 export interface Suggestion {
@@ -168,24 +170,3 @@ export function findSpace(spaces: Space[], query: string): Space {
 }
 
 export const spaceName = (s: Pick<Space, "emoji" | "name">) => `${s.emoji} ${s.name}`;
-
-export function host(url?: string): string {
-  try {
-    return new URL(url || "").host;
-  } catch {
-    return url || "";
-  }
-}
-
-/** Port of the palette's own URL detection, so typing "nas:8080" or "example.com" behaves the same here. */
-export function looksLikeUrl(q: string): string | null {
-  if (/\s/.test(q)) return null;
-  if (/^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(q)) return q;
-  if (/^(localhost|(\d{1,3}\.){3}\d{1,3})(:\d+)?(\/\S*)?$/i.test(q)) return "http://" + q;
-  const v6 = q.match(/^\[([0-9a-f:.]+)\](:\d+)?(\/\S*)?$/i);
-  if (v6 && v6[1].includes(":")) return "http://" + q;
-  if (/^([0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}$/i.test(q)) return `http://[${q}]`;
-  if (/^[a-z0-9-]+(\.[a-z0-9-]+)*:\d{1,5}(\/\S*)?$/i.test(q)) return "http://" + q;
-  if (/^[^\s/]+\.[a-z]{2,}(:\d+)?([/?#]\S*)?$/i.test(q)) return "https://" + q;
-  return null;
-}

@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# One-step setup for Orbit + Raycast (macOS).
+# One-step setup for Orbit + Raycast, and the file converter (macOS).
 #
 #   raycast/install.sh               install everything (safe to re-run)
 #   raycast/install.sh --host-only   just the native host (skip the Raycast extension)
+#   raycast/install.sh --convert-only   just the file converter
 #   raycast/install.sh --check       is Orbit reachable from Raycast right now?
 #   raycast/install.sh --uninstall   remove the native host
 #
 # What it does:
 #   1. installs the native host into ~/.orbit and registers it with Brave (and Chrome, if present)
 #   2. checks that Orbit answers (and opens brave://extensions so you can reload it if not)
-#   3. builds the Raycast extension and imports it into Raycast
+#   3. builds the two Raycast extensions (Orbit and Convert Files) and imports them into Raycast
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ORBIT_DIR="$(cd "$HERE/.." && pwd -P)"
-EXT_DIR="$HERE/extension"
 HOST_DIR="$HOME/.orbit"
 HOST_NAME="com.orbit.raycast"
 SUPPORT="$HOME/Library/Application Support"
@@ -34,9 +34,10 @@ MODE="install"
 case "${1:-}" in
   "") ;;
   --host-only) MODE="host" ;;
+  --convert-only) MODE="convert" ;;
   --check) MODE="check" ;;
   --uninstall) MODE="uninstall" ;;
-  -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) die "unknown option: $1 (try --help)" ;;
 esac
 
@@ -87,10 +88,10 @@ if [[ "$MODE" == "uninstall" ]]; then
     f="$SUPPORT/$d/NativeMessagingHosts/$HOST_NAME.json"
     [[ -f "$f" ]] && rm -f "$f" && ok "unregistered from $d"
   done
-  rm -f "$HOST_DIR/orbit-host" "$HOST_DIR/orbit_host.py"
+  rm -f "$HOST_DIR/orbit-host" "$HOST_DIR/orbit_host.py" "$HOST_DIR/convert-test.log"
   rmdir "$HOST_DIR" 2>/dev/null || true
   ok "removed $HOST_DIR"
-  echo "To remove the Raycast commands: Raycast → Settings → Extensions → Orbit → Uninstall."
+  echo "To remove the Raycast commands: Raycast → Settings → Extensions → Orbit (and Convert Files) → Uninstall."
   exit 0
 fi
 
@@ -99,6 +100,7 @@ if [[ "$MODE" == "check" ]]; then
   die "Orbit isn't answering. Is Brave open? Try reloading Orbit at brave://extensions."
 fi
 
+if [[ "$MODE" != "convert" ]]; then
 # 1. native host ----------------------------------------------------------------------------------
 bold "1/3  Native host"
 grep -q '"nativeMessaging"' "$ORBIT_DIR/manifest.json" && grep -q "importScripts('bridge.js')" "$ORBIT_DIR/background.js" \
@@ -163,9 +165,10 @@ else
 fi
 
 [[ "$MODE" == "host" ]] && { echo; bold "Done (host only)."; exit 0; }
+fi
 
-# 3. Raycast extension -----------------------------------------------------------------------------
-bold "3/3  Raycast extension"
+# 3. Raycast extensions ----------------------------------------------------------------------------
+bold "3/3  Raycast extensions"
 [[ -d /Applications/Raycast.app ]] || warn "Raycast.app not found in /Applications; install it from raycast.com first."
 
 # The Raycast CLI needs Node 22+. Use the first one we can find (PATH, nvm, Homebrew).
@@ -180,21 +183,37 @@ done
 export PATH="$(dirname "$NODE"):$PATH"
 ok "using Node $(node -v) ($NODE)"
 
-cd "$EXT_DIR"
-npm install --no-audit --no-fund --loglevel=error
-ok "dependencies installed"
-npx --no-install ray build -e dist -o "$(mktemp -d)" >/dev/null
-ok "extension builds"
+# Build one extension and bring it into Raycast. $1 is its folder, $2 the name it has in Raycast.
+import_extension() {
+  cd "$HERE/$1"
+  npm install --no-audit --no-fund --loglevel=error
+  if [[ "$1" == convert ]]; then
+    npm run -s helper || die "Couldn't build the converter. Update Apple's tools with: xcode-select --install"
+    ok "converter built for this Mac"
+    if npm run -s selftest > "$HOST_DIR/convert-test.log" 2>&1; then ok "test conversions all worked"
+    else warn "some test conversions failed (the rest still work):"; grep '^✗' "$HOST_DIR/convert-test.log" | sed 's/^/     /' || true; fi
+  fi
+  npx --no-install ray build -e dist -o "$(mktemp -d)" >/dev/null
+  ok "$2 builds"
+  echo
+  echo "     Importing $2 into Raycast. When it says it's ready, press Ctrl-C here to carry on;"
+  echo "     the extension stays installed."
+  echo
+  trap ':' INT # Ctrl-C stops ray develop, not this script
+  npx --no-install ray develop || true
+  trap - INT
+  echo
+}
+mkdir -p "$HOST_DIR" && chmod 700 "$HOST_DIR"
+SWIFT=1
+xcode-select -p >/dev/null 2>&1 || SWIFT=0
+[[ "$MODE" == "convert" ]] || import_extension extension "Orbit"
+if [[ "$SWIFT" == 1 ]]; then import_extension convert "Convert Files"
+else warn "Convert Files needs Apple's command line tools: run xcode-select --install, then raycast/install.sh --convert-only"; fi
 
-echo
-echo "     Importing into Raycast. When Raycast shows the Orbit commands, press Ctrl-C here;"
-echo "     the extension stays installed."
-echo
-trap ':' INT # Ctrl-C stops ray develop, not this script
-npx --no-install ray develop || true
-trap - INT
-
-echo
-bold "All set."
-echo "  In Raycast, assign hotkeys to Search Tabs and Browser Commands (Settings → Extensions → Orbit)."
-echo "  Check the connection any time with: raycast/install.sh --check"
+bold "All set. Three things worth doing in Raycast → Settings → Extensions:"
+echo "  1. Orbit: give it a hotkey, so one press searches Brave from any app."
+echo "  2. Fallback Commands (Raycast's root search → Manage Fallback Commands): turn on Orbit, so anything"
+echo "     you type in Raycast can go straight to your tabs or the web."
+echo "  3. Convert File: give it a hotkey too. Click files in Finder first."
+echo "  Check Orbit's connection any time with: raycast/install.sh --check"
