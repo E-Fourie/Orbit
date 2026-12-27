@@ -176,6 +176,17 @@ async function migrateFolders(st) {
   return changed;
 }
 
+// Just after the browser starts no space has been switched to yet, and a link from another app is already the tab
+// showing: go by the tab you were on before it.
+async function lastUsedSpaceId(win, spaces) {
+  const tabs = await chrome.tabs.query({ windowId: win });
+  for (const t of tabs.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))) {
+    const id = await spaceForGroup(t.groupId, win, spaces);
+    if (id) return id;
+  }
+  return null;
+}
+
 async function adoptGroups() {
   const st = await getState();
   let changed = await migrateFolders(st);
@@ -1169,7 +1180,7 @@ chrome.tabs.onCreated.addListener((created) =>
     if (!w || w.type !== 'normal') return;
     const { spaces } = await getState();
     if (!spaces.length) return;
-    const cur = await currentSpaceId(tab.windowId, spaces);
+    const cur = (await currentSpaceId(tab.windowId, spaces)) ?? (await lastUsedSpaceId(tab.windowId, spaces));
     const space = spaces.find((x) => x.id === cur);
     if (!space) return;
     await putTab(tab.id, space, tab.windowId);

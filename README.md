@@ -80,9 +80,9 @@ On `brave://` pages and the new tab page, the palette opens as a small centred w
 
 ### Mini windows and peek
 
-A link you click in another app opens in a mini window over Brave, outside your spaces. Close it when you're done, or press **Keep** (`Cmd+O`) to make it a tab in the space you're in. **Links from other apps** in the palette switches back to ordinary tabs.
+A link you click in another app opens as a new tab in the space you're in. If you'd rather it opened in a mini window over Brave, outside your spaces, switch **Links from other apps** in the palette. Close a mini window when you're done, or press **Keep** (`Cmd+O`) to make it a tab in the space you're in.
 
-`Shift`+click any link to peek at it the same way. Pages that use `Shift`+click themselves are left alone.
+`Shift`+click any link to peek at it in a small window. Pages that use `Shift`+click themselves are left alone.
 
 ### Tidied tabs
 

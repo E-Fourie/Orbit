@@ -406,7 +406,7 @@ input::placeholder { color: var(--dim); }
         const hours = [0, 12, 24, 168];
         const nh = hours[(hours.indexOf(arc.tidyHours) + 1) % hours.length];
         cmd(`Tidy old tabs: ${names[arc.tidyHours]}`, `Enter switches to ${names[nh]}`, '🧺', () => send('setSetting', { key: 'tidyHours', value: nh }), 2);
-        const mini = arc.outsideLinks !== 'tab';
+        const mini = arc.outsideLinks === 'mini';
         cmd(`Links from other apps: ${mini ? 'mini window' : 'new tab'}`, `Enter switches to ${mini ? 'a new tab' : 'a mini window'}`, '🗗',
           () => send('setSetting', { key: 'outsideLinks', value: mini ? 'tab' : 'mini' }), 2);
       }

@@ -71,8 +71,9 @@ chrome.tabs.onUpdated.addListener((id, ci) => {
   if (ci.status || ci.title) tellMini(id);
 });
 
-// A link clicked in another app arrives as a new tab marked "start page". So do the tabs of a browser that is just
-// starting, so nothing is moved in its first few seconds.
+// A link clicked in another app opens as a tab in the current space, like any new tab, or in a mini window if you've
+// chosen that. It arrives as a new tab marked "start page". So do the tabs of a browser that is just starting, so
+// nothing is moved in its first few seconds.
 const bootReady = chrome.storage.session.get('bootAt').then(async ({ bootAt }) => {
   if (bootAt) return bootAt;
   await chrome.storage.session.set({ bootAt: Date.now() });
@@ -80,7 +81,7 @@ const bootReady = chrome.storage.session.get('bootAt').then(async ({ bootAt }) =
 });
 chrome.webNavigation.onCommitted.addListener(async (d) => {
   if (d.frameId !== 0 || d.transitionType !== 'start_page' || !isWeb(d.url)) return;
-  if (Date.now() - (await bootReady) < 15000 || (await orbitSettings()).outsideLinks === 'tab') return;
+  if (Date.now() - (await bootReady) < 15000 || (await orbitSettings()).outsideLinks !== 'mini') return;
   enqueue(() => miniFromOutside(d.tabId)).catch(() => {});
 });
 async function miniFromOutside(tabId) {
@@ -204,5 +205,5 @@ handlers.boostZap = async () => {
 async function arcData(cur) {
   const [settings, { boosts = {}, archive = [] }] = await Promise.all([orbitSettings(), chrome.storage.local.get(['boosts', 'archive'])]);
   const host = boostHost(cur?.url);
-  return { host, boost: (host && boosts[host]) || {}, tidied: archive.length, tidyHours: tidyHours(settings), outsideLinks: settings.outsideLinks || 'mini' };
+  return { host, boost: (host && boosts[host]) || {}, tidied: archive.length, tidyHours: tidyHours(settings), outsideLinks: settings.outsideLinks || 'tab' };
 }
