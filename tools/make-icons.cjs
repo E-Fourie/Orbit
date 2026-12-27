@@ -9,5 +9,9 @@ const root = path.join(__dirname, '..');
     await page.setContent(`<style>body{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${svg}`);
     await page.screenshot({ path: path.join(root, file), omitBackground: true });
   }
+  // The Mac app icon has a clear margin round it, like every other icon in the Dock
+  const page = await browser.newPage({ viewport: { width: 1024, height: 1024 } });
+  await page.setContent(`<style>body{margin:0}svg{display:block;position:absolute;inset:100px;width:824px;height:824px;filter:drop-shadow(0 10px 12px rgba(0,0,0,.3))}</style>${svg}`);
+  await page.screenshot({ path: path.join(root, 'icons/app.png'), omitBackground: true });
   await browser.close();
 })();
