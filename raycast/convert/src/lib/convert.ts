@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import encodeWebp, { init as initWebp } from "@jsquash/webp/encode.js";
+import encodeWebp, { init } from "@jsquash/webp/encode.js";
 import { officeToPdf } from "./office";
 import { Format, freeName, kindOf, pageNames } from "./targets";
 
@@ -42,6 +42,7 @@ async function viaTemp(outs: string[], make: (tmp: string[]) => Promise<unknown>
   }
 }
 
+const initWebp = init as (wasm: WebAssembly.Module, options: object) => Promise<unknown>; // its types leave out the second
 let webpReady: Promise<unknown> | null = null;
 async function toWebp(env: Env, file: string, out: string) {
   webpReady ??= fs.promises.readFile(env.webp).then((b) => initWebp(new WebAssembly.Module(b), { locateFile: () => env.webp }));
