@@ -6,7 +6,8 @@ on:
 permissions: { contents: read }
 jobs:
   mac:
-    runs-on: macos-latest
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-latest] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -16,5 +17,5 @@ jobs:
         working-directory: raycast/convert
       - run: npm run build
         working-directory: raycast/convert
-      - run: npm ci --no-audit --no-fund && npm run typecheck && npm run build
+      - run: npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run build
         working-directory: raycast/extension

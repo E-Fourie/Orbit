@@ -7,7 +7,7 @@ const BRIDGE_HOST = 'com.orbit.raycast';
 const BRIDGE_ALLOWED = new Set([
   'bridgeState', 'focusTab', 'switch', 'cycle', 'moveTab', 'moveCurrent', 'closeTab', 'togglePin',
   'tabAction', 'openUrl', 'search', 'suggest', 'bookmarkCurrent', 'unbookmarkCurrent', 'bookmarkSpace',
-  'reopenClosed', 'newWindow', 'createSpace', 'renameSpace',
+  'reopenClosed', 'newWindow', 'createSpace',
 ]);
 
 // Spaces + the active tab's state, without the palette's theme lookup.
@@ -17,7 +17,11 @@ handlers.bridgeState = async () => {
   const [t] = await chrome.tabs.query({ active: true, windowId: win });
   let bookmarked = false;
   if (t?.url) bookmarked = (await chrome.bookmarks.search({ url: t.url }).catch(() => [])).length > 0;
+  // Which tabs were used last, so Raycast can list those first
+  const use = {};
+  for (const x of await chrome.tabs.query({ windowId: win })) use[x.id] = { at: x.lastAccessed || 0, audible: !!x.audible };
   return {
+    use,
     spaces: view.spaces,
     cur: t
       ? { id: t.id, pinned: t.pinned, url: t.url, title: t.title, bookmarked, muted: !!t.mutedInfo?.muted, audible: !!t.audible }
@@ -26,14 +30,8 @@ handlers.bridgeState = async () => {
 };
 // Move any tab (not just the active one) to a space.
 handlers.moveTab = ({ tabId, id }) => enqueue(() => moveTab(tabId, id));
-// Narrow versions of create/update: only name and emoji can be set from outside (no delete).
+// A narrow version of create: only name and emoji can be set from outside (no renaming or deleting).
 handlers.createSpace = ({ name, emoji }) => enqueue(() => createSpace({ name: String(name || ''), emoji: String(emoji || '') }));
-handlers.renameSpace = ({ id, name, emoji }) => {
-  const patch = {};
-  if (typeof name === 'string' && name.trim()) patch.name = name;
-  if (typeof emoji === 'string' && emoji.trim()) patch.emoji = emoji;
-  return enqueue(() => updateSpace(String(id), patch));
-};
 
 let bridgePort = null;
 let bridgeFails = 0;

@@ -1,7 +1,7 @@
 # Orbit ⇄ Raycast
 
-Use Raycast as the front end for Orbit. Tabs, spaces and browser commands come from Orbit itself, so
-Raycast sees your spaces (including closed ones) instead of just Brave's raw tab list.
+Two Raycast extensions: **Orbit** finds anything in Brave from any app, and **Convert Files** converts what's selected
+in Finder.
 
 ## Install
 
@@ -15,8 +15,8 @@ The script:
 
 1. installs a small native host into `~/.orbit` and registers it with Brave (no need to look up Orbit's ID);
 2. waits for Orbit to connect, opening `brave://extensions` if Orbit needs loading or a reload;
-3. builds the Raycast extension and imports it into Raycast. Press Ctrl-C once the Orbit commands
-   appear in Raycast; they stay installed.
+3. builds the two extensions and imports them into Raycast one after the other. Press Ctrl-C when each says it's
+   ready; they stay installed.
 
 It is safe to re-run at any time (after moving the Orbit folder, switching Python, or pulling changes).
 
@@ -24,42 +24,55 @@ It is safe to re-run at any time (after moving the Orbit folder, switching Pytho
 | --- | --- |
 | `raycast/install.sh --check` | Is Orbit reachable right now? |
 | `raycast/install.sh --host-only` | Reinstall just the native host. |
+| `raycast/install.sh --convert-only` | Just the file converter. |
 | `raycast/install.sh --uninstall` | Remove the native host. Remove the commands in Raycast → Settings → Extensions. |
 
-## Commands
+## Orbit: one search
 
-Everything shows up in Raycast's root search, so any of these can get a hotkey or alias
-(Raycast → Settings → Extensions → Orbit).
+For when you're *not* in Brave (inside Brave, Orbit's own palette is quicker). Open **Orbit** in Raycast and type:
 
-**Spaces**
+- a **tab or site** (`gmail`, `heatmap`) goes to that tab, in any space
+- a **space** (`work`) switches to it
+- a **command** (`mute`, `close tab`, `copy link`) acts on the tab showing in Brave
+- an **address** opens it; **anything else** searches the web, with bookmarks and history underneath
+
+Before you type it lists what's playing sound, your most recent tabs and your spaces. Enter follows the same rules as
+Orbit's palette; ⌘Enter searches the web whatever is selected. Narrow it with `@` tabs, `/` spaces, `:` commands,
+`#` bookmarks, `!` history or `?` web, and `+ 🎮 Games` makes a space. With Brave closed, a search still opens there.
+
+Make it quick to reach (Raycast → Settings → Extensions → Orbit):
+
+- give **Orbit** a hotkey
+- turn it on under **Manage Fallback Commands**, and whatever you type in Raycast's own search can go straight to it
+- on a space, ⇧⌘H makes a **Quicklink** you can bind a hotkey to
+
+Four small ones exist only for hotkeys: **Switch to Space**, and **Move Tab to Space**, **Next Space** and
+**Previous Space** (these three are off until you turn them on).
+
+## Convert Files
+
+Click one or more files in Finder, then open Raycast.
 
 | Command | What it does |
 | --- | --- |
-| Switch to *space* | Type a name, number or emoji: `work`, `2`, `🔬`. Partial names work. |
-| Move Tab to *space* | Moves the current tab there and follows it. |
-| Switch Space / Move Tab to Space | Pick from a list. ⌘N on a row creates a **Quicklink** such as "Switch to 💼 Work", which becomes its own root item you can bind to a hotkey. |
-| Next Space / Previous Space | Silent; bind them to hotkeys. |
-| New Space *name* *emoji* | Creates a space and switches to it. |
-| Rename Space *name* *emoji* | Renames the current space. |
-| Bookmark Space | Bookmarks every tab in the current space into a folder. |
+| Convert File | Lists every type the selection can become; pick one. Several images can also become **One PDF**. |
+| Convert to PDF / JPG / PNG | The same in one step. |
 
-**Tabs and browser**
-
-| Command | What it does |
+| From | To |
 | --- | --- |
-| Search Tabs | Every tab in every space. Enter goes to it, ⌘P pin, ⌘M move to space, ⌃X close, ⌘C copy URL. |
-| Open or Search | URL, web search, bookmarks and history (⌘Enter opens in the current tab). |
-| Search Bookmarks / Search History | Search one or the other. |
-| Browser Commands | Every command below in one searchable list, plus "Switch to …" and "Move Tab to …" for each space. |
-| New Tab, New Window, Reopen Closed Tab | |
-| Close, Duplicate, Reload, Hard Reload Tab | |
-| Pin or Unpin, Mute or Unmute Tab | |
-| Bookmark or Unbookmark Page, Copy Link, Copy Markdown Link | |
-| Close Duplicate Tabs, Sleep Other Tabs, Toggle Fullscreen | |
-| Zoom in, Zoom out, Reset Zoom, View Source, Print Page | |
+| Images (JPG, PNG, HEIC, WebP, AVIF, TIFF, GIF, BMP, SVG, PSD, camera raw, icons) | JPG, PNG, PDF, WebP, HEIC, AVIF, TIFF, GIF, BMP |
+| Word and other documents (docx, doc, rtf, odt, txt, html, Pages) | PDF |
+| Slides (pptx, ppt, Keynote) and sheets (xlsx, xls, csv, Numbers) | PDF |
+| PDF | JPG or PNG, one per page at 200 dpi |
 
-Commands finish quietly. The only ones that show a brief message are copying, bookmarking, and errors,
-because nothing in the browser shows they worked.
+The copy is saved next to the original with the same name. If that name is taken it becomes `name 2.jpg`; nothing is
+ever replaced, and the original isn't touched. Everything happens on your Mac.
+
+Documents go through Word, PowerPoint or Excel when you have them, otherwise Pages, Keynote or Numbers, otherwise
+LibreOffice. **The first time, macOS asks whether Raycast may control that app, and the app may ask for access to a
+folder: allow both.** Office documents are converted from a copy, so ones you have open aren't touched.
+
+`npm run selftest` in `convert/` tries every conversion on your Mac.
 
 ## How it works
 
@@ -72,7 +85,7 @@ Raycast extension  ──unix socket──▶  orbit_host.py  ──native messa
   time you switch tabs, so a reload is only needed the first time Orbit gets the bridge code.
 - Only the newest Brave profile/instance to start owns the socket.
 - Access is limited to your user (`~/.orbit` is 0700, the socket 0600), and Orbit only answers the message
-  types listed in `BRIDGE_ALLOWED` in `bridge.js`. Extension management, settings, deleting spaces,
+  types listed in `BRIDGE_ALLOWED` in `bridge.js`. Extension management, settings, renaming or deleting spaces,
   diagnostics and relaunch are deliberately not exposed.
 - For Brave Beta/Nightly the host is registered too; set the "Browser app name" preference in Raycast.
 

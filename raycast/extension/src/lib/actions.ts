@@ -70,11 +70,6 @@ export const ACTIONS = {
       return "Copied Markdown link";
     },
   },
-  zoomIn: { go: tab("zoomIn"), front: true },
-  zoomOut: { go: tab("zoomOut"), front: true },
-  zoomReset: { go: tab("zoomReset"), front: true },
-  viewSource: { go: tab("source"), front: true },
-  print: { go: tab("print"), front: true },
   // browser
   newTab: {
     go: async () => {
@@ -140,13 +135,6 @@ export const newSpace = (name: string, emoji?: string): OrbitAction => ({
     await call("createSpace", { name: name.trim(), emoji: emoji?.trim() || "" });
   },
   front: true,
-});
-
-export const renameSpace = (name: string, emoji?: string): OrbitAction => ({
-  go: async () => {
-    const s = await currentSpace();
-    await call("renameSpace", { id: s.id, name: name.trim(), emoji: emoji?.trim() || "" });
-  },
 });
 
 /**
