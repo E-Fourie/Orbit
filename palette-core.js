@@ -202,6 +202,17 @@ input::placeholder { color: var(--dim); }
       }).catch(() => {});
     };
 
+    const openBoost = () => go({ kind: 'boost', placeholder: `How ${data.arc.host} looks: choose what to change` });
+    const openTidied = () => {
+      go({ kind: 'tidied', placeholder: 'Search the tabs that were tidied away' });
+      send('archiveList').then((list) => {
+        if (mode?.kind === 'tidied') {
+          mode.items = list;
+          refresh();
+        }
+      }).catch(() => {});
+    };
+
     const prefixOf = (q) => (!mode && q.length && PFX[q[0]] ? q[0] : null);
 
     function modeEntries(q) {
@@ -244,6 +255,36 @@ input::placeholder { color: var(--dim); }
       } else if (mode.kind === 'relaunch') {
         item('Yes, relaunch Brave now', 'Brave restarts and reopens your tabs', '⟳', act(() => send('relaunch')));
         item('Cancel', '', '←', async () => go(null));
+      } else if (mode.kind === 'tidied') {
+        if (!mode.items) item('Loading…', '', '⏳', async () => {});
+        else if (!mode.items.length) item('Nothing tidied away', 'Old tabs are listed here for 30 days', '🧺', async () => go(null));
+        for (const x of mode.items || [])
+          item(x.title || x.url, hostOf(x.url), '🧺', act(() => send('archiveOpen', { url: x.url })), { url: x.url, tag: x.space, favicon: x.favIconUrl?.startsWith('data:') ? '' : x.favIconUrl });
+      } else if (mode.kind === 'boost') {
+        const { host, boost: b } = data.arc;
+        const set = (patch) => async () => {
+          const at = sel; // stay on this row, so Enter can step through the choices
+          data.arc.boost = await send('boostSet', { patch }).catch(() => b);
+          refresh();
+          sel = Math.min(at, results.length - 1);
+          draw();
+        };
+        const next = (list, v) => list[(list.indexOf(v || '') + 1) % list.length];
+        const FONTS = ['', 'system', 'rounded', 'serif', 'mono'];
+        const TINTS = ['', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
+        const step = (list, v) => `Enter for ${next(list, v) || 'the site’s own'}`;
+        if (newTab === undefined) item('Hide something on this page', 'Then click what you want gone', '✂', act(() => send('boostZap')), { base: 9 });
+        item(`Font: ${b.font || 'the site’s own'}`, step(FONTS, b.font), 'A', set({ font: next(FONTS, b.font) }), { base: 8 });
+        item(`Dark colours: ${b.dark ? 'on' : 'off'}`, 'For sites with no dark mode of their own', '◐', set({ dark: !b.dark }), { base: 7 });
+        item(`Tint: ${b.tint || 'none'}`, step(TINTS, b.tint).replace('the site’s own', 'none'), '●', set({ tint: next(TINTS, b.tint) }), { base: 6 });
+        item('Write your own CSS…', b.css || '', '{ }', async () => go({ kind: 'css', placeholder: `CSS for ${host}, then Enter` }, b.css || ''), { base: 5 });
+        if (b.hide?.length) item(`Show the ${b.hide.length} hidden ${b.hide.length === 1 ? 'thing' : 'things'} again`, host, '↩', set({ hide: [] }), { base: 4 });
+        if (Object.keys(b).length) item('Put this site back to normal', host, '♻', set(null), { base: 3 });
+      } else if (mode.kind === 'css') {
+        item(q.trim() ? 'Use this CSS' : 'Use no CSS of your own', data.arc.host, '{ }', async () => {
+          data.arc.boost = await send('boostSet', { patch: { css: q.trim() } }).catch(() => data.arc.boost);
+          openBoost();
+        }, { always: true, base: 1000 });
       } else if (mode.kind === 'confirm') {
         item(`Yes, delete ${sName(s)} and close its tabs`, 'This cannot be undone', '🗑', act(() => send('delete', { id: s.id, closeTabs: true })));
         item('Cancel', '', '←', async () => go({ kind: 'space', space: s, placeholder: `${sName(s)}: choose an action` }));
@@ -355,6 +396,20 @@ input::placeholder { color: var(--dim); }
       }
       cmd(`Sleep reopened tabs: ${data.sleepRestored === false ? 'off' : 'on'}`, 'When you switch space, its other tabs load only when you open them', '💤',
         () => send('setSetting', { key: 'sleepRestored', value: data.sleepRestored === false }), 2);
+      const arc = data.arc;
+      if (arc) {
+        const row = (title, sub, icon, base, run) => out.push({ kind: 'Command', title, sub, icon, base, run });
+        if (arc.host && !newTab) row('Restyle this site…', Object.keys(arc.boost).length ? `${arc.host} has your own look` : 'Font, dark colours, tint, hide parts of the page', '🎨', 12, async () => openBoost());
+        row('Tidied tabs…', arc.tidied ? `${arc.tidied} put away` : 'Old tabs that were closed for you', '🧺', 10, async () => openTidied());
+        if (curSpace) cmd('Tidy this space now', 'Puts away every tab but this one; pinned tabs stay', '🧹', () => send('tidyNow'), 8);
+        const names = { 0: 'never', 12: 'after 12 hours', 24: 'after a day', 168: 'after a week' };
+        const hours = [0, 12, 24, 168];
+        const nh = hours[(hours.indexOf(arc.tidyHours) + 1) % hours.length];
+        cmd(`Tidy old tabs: ${names[arc.tidyHours]}`, `Enter switches to ${names[nh]}`, '🧺', () => send('setSetting', { key: 'tidyHours', value: nh }), 2);
+        const mini = arc.outsideLinks !== 'tab';
+        cmd(`Links from other apps: ${mini ? 'mini window' : 'new tab'}`, `Enter switches to ${mini ? 'a new tab' : 'a mini window'}`, '🗗',
+          () => send('setSetting', { key: 'outsideLinks', value: mini ? 'tab' : 'mini' }), 2);
+      }
       // current-tab actions
       if (cur) {
         const ta = (title, sub, icon, action, base = 13) => cmd(title, sub, icon, () => send('tabAction', { action }), base);

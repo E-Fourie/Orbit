@@ -252,7 +252,9 @@ async function snapshotWindow(spaces, win, live) {
       const fresh = t.title && t.title !== url && !/^(loading|new tab)/i.test(t.title);
       const title = fresh ? t.title : old?.title || (m?.url === url && m.title) || t.title || '';
       const favIconUrl = t.favIconUrl || old?.favIconUrl || (m?.url === url && m.favIconUrl) || '';
-      next.push({ url, title, favIconUrl });
+      // when you last looked at it, to the nearest 10 minutes so that looking alone doesn't keep saving
+      const at = (!t.active && old?.at) || Math.floor(Date.now() / 6e5) * 6e5;
+      next.push({ url, title, favIconUrl, at });
       tabMeta[t.id] = { url, title, favIconUrl };
     }
     if (!next.length) continue;
@@ -867,7 +869,7 @@ const handlers = {
       settings.theme === 'light' || settings.theme === 'dark' ? settings.theme : browserScheme(),
     ]);
     const bookmarked = marks.length > 0;
-    return { spaces: view.spaces, scheme, theme: settings.theme || 'auto', sleepRestored: settings.sleepRestored !== false, cur: t ? { id: t.id, pinned: t.pinned, url: t.url, title: t.title, bookmarked, muted: !!t.mutedInfo?.muted, audible: !!t.audible } : null };
+    return { spaces: view.spaces, scheme, theme: settings.theme || 'auto', sleepRestored: settings.sleepRestored !== false, arc: await arcData(t), cur: t ? { id: t.id, pinned: t.pinned, url: t.url, title: t.title, bookmarked, muted: !!t.mutedInfo?.muted, audible: !!t.audible } : null };
   },
   // url null = blank new tab. New tabs are adopted into the active space by the usual listeners.
   openUrl: async ({ url, current, tabId }) => {
@@ -1225,5 +1227,5 @@ chrome.tabGroups.onRemoved.addListener((group) => {
   );
 });
 
-// Raycast bridge (see bridge.js)
-importScripts('bridge.js');
+// Mini windows, peek, tidying and site styles (arc.js), and the Raycast bridge (bridge.js)
+importScripts('arc.js', 'bridge.js');

@@ -1,0 +1,24 @@
+# Tries mac/setup.py on a real Brave: the shortcuts, the icon, and putting both back.
+name: Mac setup
+on:
+  push:
+    paths: [mac/**, arc.js, .github/workflows/mac.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  brave:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install --cask brave-browser
+      - run: bash mac/try.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots

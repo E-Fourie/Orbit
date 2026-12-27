@@ -20,6 +20,7 @@ import json
 import os
 import socket
 import struct
+import subprocess
 import sys
 import threading
 
@@ -155,8 +156,18 @@ def cleanup(ino):
         pass
 
 
+def icon_again():
+    """A Brave update brings its old icon back. If you chose Orbit's (mac/setup.py), put it on again."""
+    script = os.path.join(SOCK_DIR, "setup.py")
+    if sys.platform == "darwin" and os.path.exists(script):
+        # Not our stdin or stdout: those belong to Brave
+        subprocess.Popen([sys.executable, script, "--icon-again"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def main():
     ino = serve()
+    icon_again()
     try:
         send_to_browser({"event": "host-ready"})
         while True:

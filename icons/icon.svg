@@ -1,9 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#7ac4be"/><stop offset="1" stop-color="#2c8280"/></linearGradient></defs>
-  <rect width="128" height="128" rx="29" fill="url(#g)"/>
-  <g transform="rotate(-28 64 64)" fill="none" stroke="#fff" stroke-width="7" stroke-opacity=".92">
-    <ellipse cx="64" cy="64" rx="51" ry="20"/></g>
-  <circle cx="64" cy="64" r="24" fill="#fff"/>
-  <circle cx="110" cy="84" r="9" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Orbit">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2E4C9E"/><stop offset=".55" stop-color="#1B2A6B"/><stop offset="1" stop-color="#0D1238"/></linearGradient>
+    <linearGradient id="planet" x1=".15" y1="0" x2=".9" y2=".8"><stop offset="0" stop-color="#A6F2E0"/><stop offset=".5" stop-color="#35B8B0"/><stop offset="1" stop-color="#12657E"/></linearGradient>
+    <linearGradient id="trail" gradientUnits="userSpaceOnUse" x1="70" y1="150" x2="390" y2="190"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+    <clipPath id="tile"><rect width="512" height="512" rx="115"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="115" fill="url(#sky)"/>
+  <!-- a moon sweeping over its planet -->
+  <circle cx="186" cy="404" r="222" fill="url(#planet)" clip-path="url(#tile)"/>
+  <path d="M72 134 A293 293 0 0 1 404 209" fill="none" stroke="url(#trail)" stroke-width="30" stroke-linecap="round"/>
+  <circle cx="404" cy="209" r="50" fill="#FFC46B"/>
 </svg>

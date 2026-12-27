@@ -7,7 +7,8 @@ window.__orbitTogglePalette = () => {
     return;
   }
   const host = document.createElement('div');
-  host.style.cssText = 'all: initial; position: fixed; z-index: 2147483647;';
+  host.dataset.orbit = ''; // left out of your own styles for the site (boost.js)
+  host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647;';
   const root = host.attachShadow({ mode: 'open' });
   const prevFocus = document.activeElement;
   const close = () => {

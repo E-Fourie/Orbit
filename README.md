@@ -18,9 +18,26 @@ Extensions can't change browser settings, so Orbit opens that settings page on f
 | `Cmd+T` | Palette over the current page (see [below](#cmdt-opens-the-palette)) |
 | `Cmd+Shift+.` / `Cmd+Shift+,` | Next / previous space |
 | `Cmd+Shift+X` / `Ctrl+Shift+X` | Copy the current tab's link |
+| `Shift`+click a link | Peek at it in a small window (`Esc` closes it) |
+| `Cmd+O` / `Ctrl+O` in a peek or mini window | Keep it as a tab in the current space |
+| `Cmd+S`, `Cmd+Shift+S` | Collapse the vertical tabs, save the page ([Mac setup](#shortcuts-and-icon-on-a-mac)) |
 | `Shift+Space`, then `,` or `.` | Extra chord for previous / next space (normal web pages only) |
 
 Rebind any of these at `brave://extensions/shortcuts`.
+
+## Shortcuts and icon on a Mac
+
+An extension can't change Brave's own shortcuts or icon, so a small script does:
+
+```bash
+python3 mac/setup.py          # both; --keys or --icon for just one
+python3 mac/setup.py --undo   # put them back
+```
+
+- **`Cmd+S`** collapses and expands the vertical tabs. **`Cmd+Shift+S`** saves the page instead of taking a screenshot. They're set in Brave's own list, so you can change them at `brave://settings/system/shortcuts`. Brave closes and reopens while they're saved.
+- **Brave shows Orbit's icon.** It's a custom icon, like pasting a picture into Brave's Get Info window; nothing inside Brave changes. A Brave update brings the old icon back, and Orbit's Raycast helper puts it on again the next time Brave starts. macOS may ask you to allow this under Privacy & Security → App Management.
+
+Brave already has split view (`Cmd+Option+T`) and a focus mode that hides the toolbar and tabs (**Toggle Focus Mode** in its shortcuts list).
 
 ## Raycast
 
@@ -60,6 +77,20 @@ Start your query with a prefix to narrow the list.
 - **Extensions:** enable, disable, options, uninstall, reload Orbit
 
 On `brave://` pages and the new tab page, the palette opens as a small centred window instead of an overlay.
+
+### Mini windows and peek
+
+A link you click in another app opens in a mini window over Brave, outside your spaces. Close it when you're done, or press **Keep** (`Cmd+O`) to make it a tab in the space you're in. **Links from other apps** in the palette switches back to ordinary tabs.
+
+`Shift`+click any link to peek at it the same way. Pages that use `Shift`+click themselves are left alone.
+
+### Tidied tabs
+
+A tab you haven't looked at for a day is closed and listed under **Tidied tabs…** in the palette for 30 days; pick one to open it again. Pinned tabs, the tab you're on and tabs playing sound are never tidied. **Tidy old tabs** changes the time or turns it off, and **Tidy this space now** puts away everything but the current tab.
+
+### Restyle a site
+
+**Restyle this site…** gives a site your own font, dark colours or tint, hides parts of the page you click, or takes your own CSS. It's remembered for that site and can be put back at any time.
 
 ### Cmd+T opens the palette
 
@@ -101,6 +132,8 @@ Orbit asks for broad permissions because the palette runs on every page and mana
 | `management` | Extension commands in the palette |
 | `search` | Web search from the palette |
 | `favicon`, `offscreen` | Icons and clipboard access |
+| `webNavigation` | Telling links from other apps apart from your own new tabs |
+| `alarms` | Checking for old tabs to tidy |
 | `nativeMessaging` | Optional [Raycast integration](raycast/README.md); does nothing until you install it |
 
 ## Development
@@ -112,11 +145,14 @@ Plain JavaScript, no build step. Edit a file, then run **Reload Orbit** from the
 | `background.js` | Service worker: spaces, shortcuts, commands |
 | `palette-core.js`, `palette.js` | Palette UI and logic |
 | `content.js` | Content script that hosts the overlay |
+| `arc.js` | Mini windows, peek, tidying, saved site styles |
+| `boost.js` | Content script that draws your site styles |
+| `mac/setup.py` | Brave shortcuts and icon on a Mac |
 | `newtab.*`, `newtab-redirect.js` | New Tab override for `Cmd+T` |
 | `offscreen.*` | Offscreen document for clipboard |
 | `bridge.js` | Connection to the Raycast native host (`raycast/`) |
 
-Regenerate icons with `python3 tools/make-icons.py` (needs Pillow).
+Regenerate icons from `icons/icon.svg` with `node tools/make-icons.cjs` (needs Playwright).
 
 ## License
 
