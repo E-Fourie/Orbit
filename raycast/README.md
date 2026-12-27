@@ -14,7 +14,8 @@ The script:
 
 1. installs a small native host into `~/.orbit` and registers it with Brave (no need to look up Orbit's ID);
 2. waits for Orbit to connect, opening `brave://extensions` if Orbit needs loading or a reload;
-3. builds the Raycast extension and imports it into Raycast. Press Ctrl-C when it says it's ready; it stays installed.
+3. builds the Raycast extension and imports it into Raycast. Press Ctrl-C when it says it's ready; it stays installed;
+4. sets Brave's shortcuts and icon, asking first because Brave closes for a moment ([what changes](../README.md#shortcuts-and-icon-on-a-mac)).
 
 It is safe to re-run at any time (after moving the Orbit folder, switching Python, or pulling changes).
 

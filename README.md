@@ -27,7 +27,7 @@ Rebind any of these at `brave://extensions/shortcuts`.
 
 ## Shortcuts and icon on a Mac
 
-An extension can't change Brave's own shortcuts or icon, so a small script does:
+An extension can't change Brave's own shortcuts or icon, so a small script does. `raycast/install.sh` runs it for you; to run it by itself:
 
 ```bash
 python3 mac/setup.py          # both; --keys or --icon for just one

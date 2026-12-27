@@ -10,6 +10,7 @@
 #   1. installs the native host into ~/.orbit and registers it with Brave (and Chrome, if present)
 #   2. checks that Orbit answers (and opens brave://extensions so you can reload it if not)
 #   3. builds the Raycast extension and imports it into Raycast
+#   4. sets Brave's shortcuts and icon (mac/setup.py), asking before it closes Brave
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -35,7 +36,7 @@ case "${1:-}" in
   --host-only) MODE="host" ;;
   --check) MODE="check" ;;
   --uninstall) MODE="uninstall" ;;
-  -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) die "unknown option: $1 (try --help)" ;;
 esac
 
@@ -99,7 +100,7 @@ if [[ "$MODE" == "check" ]]; then
 fi
 
 # 1. native host ----------------------------------------------------------------------------------
-bold "1/3  Native host"
+bold "1/4  Native host"
 grep -q '"nativeMessaging"' "$ORBIT_DIR/manifest.json" && grep -q "importScripts(.*'bridge.js'" "$ORBIT_DIR/background.js" \
   || die "$ORBIT_DIR doesn't look like an Orbit checkout with the Raycast bridge (bridge.js)."
 
@@ -143,7 +144,7 @@ done
 ok "registered with $registered browser(s) for Orbit at $ORBIT_DIR (id $EXT_ID)"
 
 # 2. is Orbit talking to it? -----------------------------------------------------------------------
-bold "2/3  Connecting to Orbit"
+bold "2/4  Connecting to Orbit"
 if n="$(check_bridge)"; then
   ok "Orbit is connected ($n spaces)."
 else
@@ -168,7 +169,7 @@ fi
 [[ "$MODE" == "host" ]] && { echo; bold "Done (host only)."; exit 0; }
 
 # 3. Raycast extension ----------------------------------------------------------------------------
-bold "3/3  Raycast extension"
+bold "3/4  Raycast extension"
 [[ -d /Applications/Raycast.app ]] || warn "Raycast.app not found in /Applications; install it from raycast.com first."
 
 # The Raycast CLI needs Node 22+. Use the first one we can find (PATH, nvm, Homebrew).
@@ -193,6 +194,14 @@ echo
 trap ':' INT # Ctrl-C stops ray develop, not this script
 npx --no-install ray develop || true
 trap - INT
+
+# 4. Brave's shortcuts and icon --------------------------------------------------------------------
+bold "4/4  Brave's shortcuts and icon"
+if [[ -t 0 ]]; then
+  "$PY" "$ORBIT_DIR/mac/setup.py" --new && ok "Brave is set up" || warn "Not finished. Try again any time with: python3 $ORBIT_DIR/mac/setup.py"
+else
+  warn "Needs you there, as Brave has to close for a moment. Run: python3 $ORBIT_DIR/mac/setup.py"
+fi
 
 echo
 bold "All set. Two things worth doing in Raycast → Settings → Extensions:"

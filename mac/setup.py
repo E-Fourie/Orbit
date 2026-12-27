@@ -4,6 +4,7 @@
   python3 mac/setup.py            shortcuts and icon
   python3 mac/setup.py --keys     only the shortcuts
   python3 mac/setup.py --icon     only the icon
+  python3 mac/setup.py --new      only what hasn't been set up before (what raycast/install.sh runs)
   python3 mac/setup.py --undo     put both back (or with --keys / --icon, just that one)
 
 Shortcuts, set in Brave's own list (brave://settings/system/shortcuts):
@@ -65,6 +66,32 @@ def new_keys(now, defaults):
 def profiles():
     return sorted(glob.glob(os.path.join(BRAVE_DIR, "Default", "Preferences"))
                   + glob.glob(os.path.join(BRAVE_DIR, "Profile *", "Preferences")))
+
+
+def can_read():
+    """Asked before Brave is closed: macOS can keep one app out of another's settings."""
+    try:
+        for path in profiles():
+            with open(path, encoding="utf-8"):
+                pass
+        return True
+    except PermissionError:
+        say("! macOS won't let this app read Brave's settings, so the shortcuts weren't changed.")
+        say("  In System Settings → Privacy & Security, turn on the app you ran this from under App Management.")
+        say("  If that isn't enough, turn it on under Full Disk Access too; you can turn that off again afterwards.")
+        say("  Then quit that app, open it again and run this again.")
+        say("  Or set the two shortcuts yourself in Brave, at brave://settings/system/shortcuts.")
+        return False
+
+
+def keys_done():
+    """Every profile has had our shortcuts once. Any you've changed since are yours to keep."""
+    try:
+        with open(KEYS_SAVED, encoding="utf-8") as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        return False
+    return all(os.path.basename(os.path.dirname(p)) in saved for p in profiles())
 
 
 def set_keys(undo=False):
@@ -153,13 +180,15 @@ def running():
 
 
 def close_brave(yes):
+    """True if it was open and is now closed, False if it wasn't open, None if you'd rather not."""
     if not running():
         return False
     if not yes:
         print("Brave has to close for a moment. Your tabs come back when it reopens, but text you've typed and")
         print("not sent is lost, and private windows don't come back.")
         if input("Close Brave now? [y/N] ").strip().lower() not in ("y", "yes"):
-            sys.exit("Nothing changed.")
+            say("Shortcuts left as they are.")
+            return None
     # The way the Dock asks an app to quit. Telling Brave directly makes macOS ask permission to control it first.
     script = """ObjC.import('AppKit');
 function run([app]) {
@@ -180,7 +209,7 @@ function run([app]) {
 
 def main():
     args = set(sys.argv[1:])
-    if args - {"--keys", "--icon", "--undo", "--yes", "--icon-again"}:
+    if args - {"--keys", "--icon", "--undo", "--yes", "--new", "--icon-again"}:
         sys.exit(__doc__)
     if sys.platform != "darwin":
         sys.exit("macOS only.")
@@ -194,14 +223,19 @@ def main():
     if not os.path.isdir(APP):
         sys.exit("Brave isn't in your Applications folder.")
     ok = True
-    if both or "--keys" in args:
-        was_open = close_brave("--yes" in args)
-        try:
-            ok = set_keys(undo)
-        finally:
-            if was_open:
-                subprocess.run(["open", "-a", APP, "--args", "--restore-last-session"])
-    if both or "--icon" in args:
+    new = "--new" in args
+    if (both or "--keys" in args) and not (new and keys_done()):
+        ok = can_read()
+        was_open = close_brave("--yes" in args) if ok else None
+        if was_open is not None:
+            try:
+                ok = set_keys(undo)
+            finally:
+                if was_open:
+                    subprocess.run(["open", "-a", APP, "--args", "--restore-last-session"])
+        else:
+            ok = False
+    if (both or "--icon" in args) and not (new and has_icon()):
         if not undo:
             shutil.copyfile(os.path.realpath(__file__), os.path.join(ORBIT, "setup.py"))
         ok = set_icon(undo) and ok
