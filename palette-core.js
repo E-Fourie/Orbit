@@ -257,7 +257,7 @@ input::placeholder { color: var(--dim); }
         item('Cancel', '', '←', async () => go(null));
       } else if (mode.kind === 'tidied') {
         if (!mode.items) item('Loading…', '', '⏳', async () => {});
-        else if (!mode.items.length) item('Nothing tidied away', 'Old tabs are listed here for 30 days', '🧺', async () => go(null));
+        else if (!mode.items.length) item('Nothing tidied away', 'What Tidy this space now closes is listed here for 30 days', '🧺', async () => go(null));
         for (const x of mode.items || [])
           item(x.title || x.url, hostOf(x.url), '🧺', act(() => send('archiveOpen', { url: x.url })), { url: x.url, tag: x.space, favicon: x.favIconUrl?.startsWith('data:') ? '' : x.favIconUrl });
       } else if (mode.kind === 'boost') {
@@ -400,12 +400,8 @@ input::placeholder { color: var(--dim); }
       if (arc) {
         const row = (title, sub, icon, base, run) => out.push({ kind: 'Command', title, sub, icon, base, run });
         if (arc.host && !newTab) row('Restyle this site…', Object.keys(arc.boost).length ? `${arc.host} has your own look` : 'Font, dark colours, tint, hide parts of the page', '🎨', 12, async () => openBoost());
-        row('Tidied tabs…', arc.tidied ? `${arc.tidied} put away` : 'Old tabs that were closed for you', '🧺', 10, async () => openTidied());
+        row('Tidied tabs…', arc.tidied ? `${arc.tidied} put away` : 'Tabs you put away with Tidy this space now', '🧺', 10, async () => openTidied());
         if (curSpace) cmd('Tidy this space now', 'Puts away every tab but this one; pinned tabs stay', '🧹', () => send('tidyNow'), 8);
-        const names = { 0: 'never', 12: 'after 12 hours', 24: 'after a day', 168: 'after a week' };
-        const hours = [0, 12, 24, 168];
-        const nh = hours[(hours.indexOf(arc.tidyHours) + 1) % hours.length];
-        cmd(`Tidy old tabs: ${names[arc.tidyHours]}`, `Enter switches to ${names[nh]}`, '🧺', () => send('setSetting', { key: 'tidyHours', value: nh }), 2);
         const mini = arc.outsideLinks === 'mini';
         cmd(`Links from other apps: ${mini ? 'mini window' : 'new tab'}`, `Enter switches to ${mini ? 'a new tab' : 'a mini window'}`, '🗗',
           () => send('setSetting', { key: 'outsideLinks', value: mini ? 'tab' : 'mini' }), 2);

@@ -86,7 +86,7 @@ A link you click in another app opens as a new tab in the space you're in. If yo
 
 ### Tidied tabs
 
-A tab you haven't looked at for a day is closed and listed under **Tidied tabs…** in the palette for 30 days; pick one to open it again. Pinned tabs, the tab you're on and tabs playing sound are never tidied. **Tidy old tabs** changes the time or turns it off, and **Tidy this space now** puts away everything but the current tab.
+Orbit never closes a tab because of its age. **Tidy this space now** in the palette puts away every tab in the space but the one you're on, pinned tabs and tabs playing sound; they're listed under **Tidied tabs…** for 30 days, so you can open them again.
 
 ### Restyle a site
 
@@ -133,7 +133,7 @@ Orbit asks for broad permissions because the palette runs on every page and mana
 | `search` | Web search from the palette |
 | `favicon`, `offscreen` | Icons and clipboard access |
 | `webNavigation` | Telling links from other apps apart from your own new tabs |
-| `alarms` | Checking for old tabs to tidy |
+| `alarms` | Clearing the timer that closed old tabs until 0.18.1 |
 | `nativeMessaging` | Optional [Raycast integration](raycast/README.md); does nothing until you install it |
 
 ## Development

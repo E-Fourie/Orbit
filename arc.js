@@ -95,12 +95,11 @@ async function miniFromOutside(tabId) {
   await openMini({ tabId }, 'link');
 }
 
-// ---------- tidying away old tabs ----------
-// A tab you haven't looked at for a while is closed and listed under "Tidied tabs". Pinned tabs are never touched.
-const TIDY_HOURS = 24;
+// ---------- tidying a space ----------
+// Only when asked ("Tidy this space now"): Orbit never closes a tab because of its age. What's put away is listed under
+// "Tidied tabs". Pinned tabs are never touched.
 const ARCHIVE_DAYS = 30;
 const ARCHIVE_MAX = 500;
-const tidyHours = (settings) => settings.tidyHours ?? TIDY_HOURS;
 
 async function addToArchive(items) {
   const { archive = [] } = await chrome.storage.local.get('archive');
@@ -111,21 +110,18 @@ async function addToArchive(items) {
   });
 }
 
-// now: { win, spaceId } tidies that space at once, leaving only the tab you're on.
-async function tidy(now) {
-  const hours = tidyHours(await orbitSettings());
-  if (!now && !hours) return 0;
+// Puts away every tab in a space but the one you're on.
+async function tidy(spaceId) {
   await snapshotAll();
   const { spaces } = await getState();
   const live = await liveTabs(spaces);
   const best = bestWindows(spaces, live);
-  const cutoff = Date.now() - hours * 36e5;
   const away = [];
   const close = [];
   for (const s of spaces) {
-    if (now && s.id !== now.spaceId) continue;
+    if (s.id !== spaceId) continue;
     const put = (e) => away.push({ url: e.url, title: e.title, favIconUrl: e.favIconUrl, space: label(s), spaceId: s.id, tidied: Date.now() });
-    const old = (e) => isWeb(e?.url) && (now || (e.at && e.at < cutoff));
+    const old = (e) => isWeb(e?.url);
     const open = live.get(best.get(s.id)?.win)?.get(s.id) || [];
     const saved = s.tabs || [];
     if (open.length && !s.parked) {
@@ -165,7 +161,7 @@ handlers.tidyNow = () =>
   enqueue(async () => {
     const win = await mainWindowId();
     const spaceId = await currentSpaceId(win, (await getState()).spaces);
-    return spaceId ? tidy({ win, spaceId }) : 0;
+    return spaceId ? tidy(spaceId) : 0;
   });
 handlers.archiveList = async () => (await chrome.storage.local.get('archive')).archive || [];
 handlers.archiveOpen = async ({ url }) => {
@@ -174,10 +170,8 @@ handlers.archiveOpen = async ({ url }) => {
   await chrome.storage.local.set({ archive: archive.filter((x) => x.url !== url) });
 };
 
-chrome.alarms.get('tidy').then((a) => a || chrome.alarms.create('tidy', { delayInMinutes: 5, periodInMinutes: 30 }));
-chrome.alarms.onAlarm.addListener((a) => {
-  if (a.name === 'tidy') enqueue(() => tidy()).catch(() => {});
-});
+// Until 0.18.1 a timer closed tabs you hadn't looked at for a day
+chrome.alarms.clear('tidy');
 
 // ---------- per-site styles ----------
 // storage.local.boosts = { host: { font, dark, tint, hide: [selectors], css } }. boost.js draws them, and redraws on change.
@@ -205,5 +199,5 @@ handlers.boostZap = async () => {
 async function arcData(cur) {
   const [settings, { boosts = {}, archive = [] }] = await Promise.all([orbitSettings(), chrome.storage.local.get(['boosts', 'archive'])]);
   const host = boostHost(cur?.url);
-  return { host, boost: (host && boosts[host]) || {}, tidied: archive.length, tidyHours: tidyHours(settings), outsideLinks: settings.outsideLinks || 'tab' };
+  return { host, boost: (host && boosts[host]) || {}, tidied: archive.length, outsideLinks: settings.outsideLinks || 'tab' };
 }
